@@ -1,0 +1,10 @@
+{
+  "name": "chococake-guestbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ChocoCake 博客留言板后端（零依赖 Node + JSON 文件存储）",
+  "main": "guestbook.js",
+  "scripts": {
+    "start": "node guestbook.js"
+  }
+}

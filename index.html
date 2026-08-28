@@ -1,15 +1,1001 @@
----
-# Feel free to add content and custom Front Matter to this file.
-# To modify the layout, see https://jekyllrb.com/docs/themes/#overriding-theme-defaults
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="ChocoCake 的个人角落，记录音乐、技术与日常。" />
+    <meta name="theme-color" content="#0b0a09" />
+    <title>ChocoCake · 个人角落</title>
+    <script>try{if(localStorage.getItem('cc-theme')==='light'){document.documentElement.setAttribute('data-theme','light');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f5f0e8');}}catch(e){}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="logo" href="#/home">CHOCOCAKE<span>.</span></a>
+      <nav aria-label="主导航">
+        <a href="#about">关于</a>
+        <a href="#notes">随笔</a>
+        <a href="#/projects">项目</a>
+        <a href="#/tests">测评</a>
+        <a href="#/guestbook">留言</a>
+        <a href="#elsewhere">足迹</a>
+      </nav>
+      <div class="header-tools">
+        <span class="header-clock" id="header-clock" aria-hidden="true">--:--</span>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换明暗主题" title="切换明暗主题">☾</button>
+      </div>
+    </header>
 
-layout: home
----
+    <main id="top">
+      <div class="view" id="view-home">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-grid">
+            <div class="hero-left">
+              <p class="eyebrow"><span class="onair-dot"></span>CHOCOCAKE.TOP · EST. 2026 · 一间慢慢写的小站</p>
+              <h1 id="hero-title">A place to record<br />what I build, break & learn.</h1>
+              <p class="hero-copy">嗨，我是 ChocoCake。这里主要放笔记——技术踩坑、数据项目、偶尔的日常。<br />音乐在右下角安静地放着，随时可以回来翻。</p>
+              <a class="arrow-link" href="#notes">从第一篇开始读 <span>↓</span></a>
+            </div>
+            <div class="hero-right" aria-hidden="true">
+              <div class="vinyl">
+                <div class="vinyl-disc">
+                  <div class="vinyl-label"><span>CHOCO<br />CAKE</span></div>
+                </div>
+                <div class="vinyl-shadow"></div>
+              </div>
+              <div class="hero-readout">
+                <p class="readout-line">NOW PLAYING</p>
+                <p class="readout-line">— 等待第一首歌 —</p>
+                <div class="equalizer" id="hero-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+          </div>
+          <div class="marquee" aria-hidden="true">
+            <div class="marquee-track">
+              <span>笔记 · 技术 · 数据 · 日常 · CHOCOCAKE · 笔记 · 技术 · 数据 · 日常 · CHOCOCAKE · 笔记 · 技术 · 数据 · 日常 · CHOCOCAKE · 笔记 · 技术 · 数据 · 日常 · CHOCOCAKE ·</span>
+              <span>笔记 · 技术 · 数据 · 日常 · CHOCOCAKE · 笔记 · 技术 · 数据 · 日常 · CHOCOCAKE · 笔记 · 技术 · 数据 · 日常 · CHOCOCAKE · 笔记 · 技术 · 数据 · 日常 · CHOCOCAKE ·</span>
+            </div>
+          </div>
+        </section>
 
+        <section class="notes section" id="notes" aria-labelledby="notes-title">
+          <div class="section-label"><span class="section-index">01</span>NOTES</div>
+          <div class="notes-content">
+            <div class="notes-heading">
+              <h2 id="notes-title">写下来的东西</h2>
+              <p>不设更新压力。踩坑记录、部署笔记、数据项目复盘，先写给自己，留给未来的自己。</p>
+            </div>
+            <article class="note-card featured">
+              <p class="note-meta">CC-004 · TECH NOTE · 2026.08.19</p>
+              <h3>yt-dlp 下载 YouTube 403 踩坑全记录</h3>
+              <p>音乐同步项目的 YouTube 兜底源频繁 403：逐一排除版本 / JS 运行时 / 网络 / 地区锁，根因是缺少登录 Cookie（匿名请求被风控），出口 IP 只是加剧因素。Cookie“永不轮换”导出法与纯音频格式策略。</p>
+              <a href="#/ytdlp">阅读全文 <span>↗</span></a>
+            </article>
+            <article class="note-card">
+              <p class="note-meta">CC-003 · TECH NOTE · 2026.08.18</p>
+              <h3>Qwen3.8-27B 本地部署与 OpenCode 实战优化</h3>
+              <p>24GB 显存跑 Qwen3.8-27B Q4_K_M：从 missing tensor 踩坑到 llama.cpp 版本确认，再到 reasoning 分档、KV Cache 量化与 MTP 加速的完整取舍。</p>
+              <a href="#/qwen">阅读全文 <span>↗</span></a>
+            </article>
+            <article class="note-card">
+              <p class="note-meta">CC-002 · PROJECT NOTE · 2026.08.11</p>
+              <h3>自建一个本地优先的资产追踪 App</h3>
+              <p>不想用记账 App 和 Excel，干脆自己写一个：数据只在本地，行情自动同步，Flutter 一套代码多端复用。</p>
+              <a href="#/asset">阅读全文 <span>↗</span></a>
+            </article>
+            <article class="note-card">
+              <p class="note-meta">CC-001 · TECH NOTE · 2026.07.28</p>
+              <h3>在 Windows 上重置 MySQL root 密码</h3>
+              <p>用 <code>--init-file</code> 安全完成重置，并避开临时文件路径、权限和账户主机名的常见问题。</p>
+              <a href="#/tech">阅读全文 <span>↗</span></a>
+            </article>
+            <article class="note-card">
+              <p class="note-meta">FIRST NOTE · 2026.07.25</p>
+              <h3>欢迎来到我的小角落</h3>
+              <p>这里是 ChocoCake 留给自己的小站。比起追逐更新频率，我更希望它能成为一间安静、随时可以回来的房间。</p>
+              <a href="#/welcome">阅读全文 <span>↗</span></a>
+            </article>
+            <div class="empty-note">
+              <span>+</span>
+              <p>下一篇正在路上——也许是部署记录，也许是数据项目复盘</p>
+            </div>
+          </div>
+        </section>
 
-{% if page.paginator %}
-{% assign paginator = page.paginator %}
-{% endif %}
+        <section class="about section" id="about" aria-labelledby="about-title">
+          <div class="section-label"><span class="section-index">02</span>ABOUT</div>
+          <div>
+            <h2 id="about-title">你好，我是 ChocoCake。</h2>
+            <p>平时折腾一点自托管服务，维护自己的音乐库，也写一些能在未来帮到自己的笔记。这里不追求日更，只收集值得留住的片段。</p>
+            <div class="status"><span></span><p>正在写东西，偶尔也听歌。</p></div>
+          </div>
+        </section>
 
-{% for post in paginator.posts %}
+        <section class="elsewhere section" id="elsewhere" aria-labelledby="elsewhere-title">
+          <div class="section-label"><span class="section-index">03</span>ELSEWHERE</div>
+          <div>
+            <h2 id="elsewhere-title">也可以在这里找到我</h2>
+            <div class="link-grid">
+              <a href="https://github.com/squarelimber" target="_blank" rel="noreferrer"><b class="row-idx">01</b><span>GitHub</span><b>↗</b></a>
+              <a href="https://music.chococake.top" target="_blank" rel="noreferrer"><b class="row-idx">02</b><span>音乐库</span><b>↗</b></a>
+              <a href="#/tests"><b class="row-idx">03</b><span>测评</span><b>↗</b></a>
+              <a href="#/guestbook"><b class="row-idx">04</b><span>留言</span><b>↗</b></a>
+              <a href="https://squarelimber.github.io/asset-tracker/" target="_blank" rel="noreferrer"><b class="row-idx">05</b><span>资产追踪</span><b>↗</b></a>
+            </div>
+            <p class="hint">更多链接会慢慢补充。</p>
+          </div>
+        </section>
 
-{% endfor %}
+        <section class="projects-preview section" aria-labelledby="projects-title">
+          <div class="section-label"><span class="section-index">04</span>ARCHIVE</div>
+          <div>
+            <h2 id="projects-title">旧项目，重新归档</h2>
+            <p class="project-intro">从数据分析到第一次装机，把仍然值得回看的旧内容整理进新的小站。</p>
+            <div class="project-list">
+              <a href="#/projects/education"><span>2020</span><strong>教育与美国大选</strong><b>↗</b></a>
+              <a href="#/projects/election"><span>2018</span><strong>美国大选数据分析</strong><b>↗</b></a>
+              <a href="#/projects/pc-build"><span>2020</span><strong>我的第一台 DIY 电脑</strong><b>↗</b></a>
+            </div>
+          </div>
+        </section>
+
+        <section class="guestbook section" id="guestbook" aria-labelledby="guestbook-title">
+          <div class="section-label"><span class="section-index">05</span>GUESTBOOK</div>
+          <div class="guestbook-content">
+            <div class="guestbook-heading">
+              <h2 id="guestbook-title">路过，留个脚印</h2>
+              <p>读到这里说明你愿意多待一会儿。想说什么就写下来，名字可以留，也可以匿名。</p>
+            </div>
+
+            <form class="guestbook-form" id="home-guestbook-form">
+              <div class="guestbook-fields">
+                <label class="field">
+                  <span class="field-label">称呼</span>
+                  <input type="text" id="home-guestbook-name" name="name" maxlength="30" placeholder="怎么称呼你？（可留空 = 匿名）" autocomplete="nickname" />
+                </label>
+                <label class="field">
+                  <span class="field-label">留言 <b id="home-guestbook-count">0 / 500</b></span>
+                  <textarea id="home-guestbook-message" name="message" rows="4" maxlength="500" placeholder="说点什么……" required></textarea>
+                </label>
+              </div>
+              <input type="text" id="home-guestbook-website" name="website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" placeholder="留空" />
+              <div class="guestbook-actions">
+                <p class="guestbook-status" id="home-guestbook-status" role="status" aria-live="polite"></p>
+                <button type="submit" class="primary-button" id="home-guestbook-submit">留下留言 <span>↗</span></button>
+              </div>
+            </form>
+
+            <div class="guestbook-list-head"><span>已有 <b id="home-guestbook-total">0</b> 条留言</span><span class="guestbook-time-note">新留言在最上面</span></div>
+            <div class="guestbook-list" id="home-guestbook-list"></div>
+            <div class="guestbook-empty" id="home-guestbook-empty">
+              <span class="guestbook-empty-mark">＋</span>
+              <p>还没有留言。来当第一个的吧。</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="view" id="view-projects" hidden>
+        <section class="archive-hero">
+          <a class="post-back" href="#/home">← 返回首页</a>
+          <p class="eyebrow"><span class="onair-dot"></span>SELECTED ARCHIVE · 2018—2020</p>
+          <h1>旧的好奇心，<br />仍然值得保存。</h1>
+          <p>这些项目来自旧博客。保留原始图表与经历，并以更轻松的方式重新整理。</p>
+          <div class="archive-index" aria-hidden="true">
+            <a href="#/projects/education">01 · 教育与大选</a>
+            <a href="#/projects/election">02 · 2016 大选分析</a>
+            <a href="#/projects/pc-build">03 · 第一台 DIY 电脑</a>
+          </div>
+        </section>
+
+        <article class="archive-entry" id="education">
+          <div class="section-label"><span class="section-index">01</span>DATA PROJECT · 2020</div>
+          <div class="archive-entry-body">
+            <h2>教育如何影响美国大选？</h2>
+            <p class="lead">基于美国国家选举研究（ANES）长期调查数据，观察教育程度、地区、党派与投票意愿在历届总统选举中的变化。</p>
+            <div class="gallery two"><img src="assets/archive/education-time.png" alt="不同教育程度的受访者变化图" /><img src="assets/archive/education-vote.png" alt="教育程度与投票倾向图" /></div>
+            <p>这个项目先检查样本构成与缺失值可能带来的偏差，再将教育水平与投票选择、地区、党派认同和参选意愿放在一起比较。它更像一次探索性分析：教育并不是单独决定选举结果的变量，但它与人口结构和政治取向之间存在值得进一步研究的关联。</p>
+            <details><summary>查看原项目图表</summary><div class="gallery three"><img src="assets/archive/education-respondents.png" alt="受访者图表" /><img src="assets/archive/education-region.png" alt="地区图表" /><img src="assets/archive/education-party.png" alt="党派图表" /><img src="assets/archive/education-turnout.png" alt="投票率图表" /><img src="assets/archive/education-spending.png" alt="政府支出图表" /><img src="assets/archive/education-care.png" alt="选举关注度图表" /></div></details>
+          </div>
+        </article>
+
+        <article class="archive-entry" id="election">
+          <div class="section-label"><span class="section-index">02</span>DATA PROJECT · 2018</div>
+          <div class="archive-entry-body">
+            <h2>2016 美国大选数据分析</h2>
+            <p class="lead">一次围绕选民行为和预测模型的课程项目：从数据清理、可视化，到降维与分类模型比较。</p>
+            <div class="gallery two"><img src="assets/archive/election-poverty.png" alt="贫困程度可视化" /><img src="assets/archive/election-roc.png" alt="模型 ROC 曲线" /></div>
+            <p>项目尝试理解选民特征与投票选择之间的关系，并对决策树、逻辑回归和 LASSO 等方法进行比较。比起给出一个“正确答案”，它留下的是当时学习数据清理、特征选择、模型评估时的思考路径。</p>
+            <details><summary>查看模型与可视化</summary><div class="gallery three"><img src="assets/archive/election-pc.png" alt="主成分分析图" /><img src="assets/archive/election-tree-unpruned.png" alt="未剪枝决策树" /><img src="assets/archive/election-tree-pruned.png" alt="剪枝决策树" /><img src="assets/archive/election-logistic.png" alt="逻辑回归图" /><img src="assets/archive/election-lasso.png" alt="LASSO 图" /></div></details>
+          </div>
+        </article>
+
+        <article class="archive-entry" id="pc-build">
+          <div class="section-label"><span class="section-index">03</span>PERSONAL NOTE · 2020</div>
+          <div class="archive-entry-body">
+            <h2>我的第一台 DIY 电脑</h2>
+            <div class="pc-story"><img src="assets/archive/first-pc.jpg" alt="第一次自己组装的电脑" /><div><p class="lead">一直想完整地组装一台自己的电脑。预算、空间和时间让我迟迟没有开始，但最终还是完成了这次装机。</p><p>第一次点亮时显示器没有信号，我一度以为是 CPU 或主板出了问题。后来才发现：AMD CPU 没有核显，而 HDMI 线接在了主板接口上，而不是显卡上。一个很基础、却让我印象很深的排错瞬间。</p><p>现在回看，它记录的不只是硬件，也是“从想做，到真的做完”的开始。</p></div></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="view" id="view-tests" hidden>
+        <section class="archive-hero">
+          <a class="post-back" href="#/home">← 返回首页</a>
+          <p class="eyebrow"><span class="onair-dot"></span>ASSESSMENTS · SELF EXPLORATION</p>
+          <h1>三份测评，<br />更了解自己。</h1>
+          <p>优势测评看才干，情感依恋测试看关系模式，大五人格测试看性格画像。结果仅保存在本机，可随时重测。</p>
+        </section>
+        <div class="test-cards">
+          <article class="note-card">
+            <p class="note-meta">STRENGTH PROFILE · 34 THEMES</p>
+            <h3>优势测评</h3>
+            <p>改编自盖洛普 34 项才干主题：102 组二选一，约 20–30 分钟，生成官方风格的签名主题报告。</p>
+            <a href="#/strengths">进入测评 <span>↗</span></a>
+          </article>
+          <article class="note-card">
+            <p class="note-meta">ATTACHMENT TEST · 24 ITEMS</p>
+            <h3>情感依恋测试</h3>
+            <p>24 个陈述，约 4–6 分钟，识别你的依恋类型（安全 / 焦虑 / 回避 / 恐惧），并给出更适合你的伴侣类型与相处建议。</p>
+            <a href="#/emotion">进入测评 <span>↗</span></a>
+          </article>
+          <article class="note-card">
+            <p class="note-meta">BIG FIVE · 50 ITEMS</p>
+            <h3>大五人格测试</h3>
+            <p>50 个陈述，约 10–12 分钟，测出开放性、尽责性、外向性、宜人性与神经质五维画像，含维度组合解读与适合你的工作环境建议。</p>
+            <a href="#/bigfive">进入测评 <span>↗</span></a>
+          </article>
+        </div>
+      </div>
+
+      <div class="view assessment-main" id="view-strengths" hidden>
+        <section class="assessment-intro" id="intro">
+          <a class="post-back" href="#/home">← 返回首页</a>
+          <p class="eyebrow"><span class="onair-dot"></span>PERSONAL STRENGTH PROFILE · 34 THEMES</p>
+          <h1>找到你更自然的<br />做事方式。</h1>
+          <p>这是一份改编自盖洛普 34 项才干主题的个人优势测评，覆盖战略思维、执行力、关系建立与影响力四大领域。作答方式与盖洛普一致：每组二选一，选出更像你的那一个。结果用于帮助你理解自己在不同情境下更可能如何思考和行动。</p>
+          <div class="assessment-facts"><span>约 20–30 分钟</span><span>102 组二选一</span><span>结果仅保存在本机</span></div>
+          <div class="assess-name"><span>报告署名（可不填，默认“匿名”）</span><input id="assess-name" type="text" maxlength="20" placeholder="将显示在报告顶部" autocomplete="nickname" /></div>
+          <button class="primary-button" id="start-test" type="button">开始测评 <span>→</span></button>
+          <p class="assessment-note">每组两个描述，请选更像你的那一个；两难时凭第一反应作答。每题限时 20 秒，超时自动进入下一组。</p>
+        </section>
+
+        <section class="assessment-test" id="test" hidden aria-live="polite">
+          <div class="test-status"><span id="progress-label">第 1 / 102 组</span><span id="timer">20s</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+          <div class="question-card"><p class="question-kicker" id="question-kicker">哪个描述更像你？</p><h2 id="question-text"></h2><div class="pair-options" id="answers"></div></div>
+          <div class="test-actions"><button class="text-button" id="previous" type="button" disabled>← 上一组</button></div>
+        </section>
+
+        <section class="assessment-results" id="results" hidden>
+          <header class="report-header">
+            <p class="eyebrow">YOUR SIGNATURE THEMES REPORT</p>
+            <h1>你的签名主题报告</h1>
+            <p class="report-meta" id="report-meta"></p>
+            <p class="results-summary" id="results-summary"></p>
+          </header>
+
+          <section class="report-block">
+            <p class="section-label">RANKING REPORT</p>
+            <h2>你的 34 项才干排序</h2>
+            <ol class="theme-ranking" id="theme-ranking"></ol>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">SIGNATURE THEMES</p>
+            <h2>你的签名主题</h2>
+            <div id="signature-themes"></div>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">FOUR DOMAINS</p>
+            <h2>领域分布</h2>
+            <div class="domain-matrix" id="domain-matrix"></div>
+          </section>
+
+          <p class="report-disclaimer">本报告改编自盖洛普 34 项才干主题，为非官方测评，不替代专业心理评估。高分不代表“更好”，而表示这种做事方式对你更自然、更容易投入；结果受状态与经验影响，适合作为自我探索的起点。</p>
+
+          <div class="result-actions"><button class="text-button" id="restart" type="button">重新测评</button><button class="primary-button" id="print" type="button">保存 / 打印报告 <span>↗</span></button></div>
+        </section>
+      </div>
+
+      <div class="view assessment-main" id="view-emotion" hidden>
+        <section class="assessment-intro" id="emotion-intro">
+          <a class="post-back" href="#/home">← 返回首页</a>
+          <p class="eyebrow"><span class="onair-dot"></span>ATTACHMENT STYLE TEST · 24 ITEMS</p>
+          <h1>你在关系里，<br />是怎样靠近的？</h1>
+          <p>基于成人依恋理论（焦虑 × 回避双维度模型），识别你的依恋类型：安全型、焦虑型、回避型或恐惧型。结果包括类型详解、更适合你的伴侣类型与相处建议。本测试为自我探索用途，非临床诊断。</p>
+          <div class="assessment-facts"><span>约 4–6 分钟</span><span>24 个陈述</span><span>结果仅保存在本机</span></div>
+          <div class="assess-name"><span>报告署名（可不填，默认“匿名”）</span><input id="emotion-name" type="text" maxlength="20" placeholder="将显示在报告顶部" autocomplete="nickname" /></div>
+          <button class="primary-button" id="emotion-start" type="button">开始测评 <span>→</span></button>
+          <p class="assessment-note">请按你在亲密关系中的真实状态作答，而不是你希望自己成为的样子。</p>
+        </section>
+
+        <section class="assessment-test" id="emotion-test" hidden aria-live="polite">
+          <div class="test-status"><span id="emotion-progress">第 1 / 24 题</span></div>
+          <div class="progress-track"><span id="emotion-progress-bar"></span></div>
+          <div class="question-card"><p class="question-kicker">根据你的真实情况选择</p><h2 id="emotion-question"></h2><div class="answer-options" id="emotion-answers"></div></div>
+          <div class="test-actions"><button class="text-button" id="emotion-previous" type="button" disabled>← 上一题</button><button class="primary-button" id="emotion-next" type="button" disabled>下一题 <span>→</span></button></div>
+        </section>
+
+        <section class="assessment-results" id="emotion-results" hidden>
+          <header class="report-header">
+            <p class="eyebrow">YOUR ATTACHMENT STYLE REPORT</p>
+            <h1>你的依恋类型报告</h1>
+            <p class="report-meta" id="emotion-report-meta"></p>
+            <p class="results-summary" id="emotion-summary"></p>
+            <div class="dimension-bars" id="emotion-dims"></div>
+          </header>
+
+          <section class="report-block">
+            <p class="section-label">YOUR STYLE</p>
+            <h2>你的类型详解</h2>
+            <div class="report-copy" id="emotion-detail"></div>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">WHO SUITS YOU</p>
+            <h2>更适合你的人</h2>
+            <div class="report-copy" id="emotion-match"></div>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">IDEAS FOR ACTION</p>
+            <h2>行动建议</h2>
+            <div class="report-copy" id="emotion-actions"></div>
+          </section>
+
+          <p class="report-disclaimer" id="emotion-disclaimer"></p>
+
+          <div class="result-actions"><button class="text-button" id="emotion-restart" type="button">重新测评</button><button class="primary-button" id="emotion-print" type="button">保存 / 打印报告 <span>↗</span></button></div>
+        </section>
+      </div>
+
+      <div class="view assessment-main" id="view-bigfive" hidden>
+        <section class="assessment-intro" id="bigfive-intro">
+          <a class="post-back" href="#/home">← 返回首页</a>
+          <p class="eyebrow"><span class="onair-dot"></span>BIG FIVE PERSONALITY TEST · 50 ITEMS</p>
+          <h1>五个维度，<br />拼出你的性格画像。</h1>
+          <p>基于大五人格模型（OCEAN）：开放性、尽责性、外向性、宜人性与神经质。50 个陈述，测出每个维度的倾向，报告含维度详解、组合解读与适合你的工作环境建议。本测试为自我探索用途，非临床诊断。</p>
+          <div class="assessment-facts"><span>约 10–12 分钟</span><span>50 个陈述</span><span>结果仅保存在本机</span></div>
+          <div class="assess-name"><span>报告署名（可不填，默认“匿名”）</span><input id="bigfive-name" type="text" maxlength="20" placeholder="将显示在报告顶部" autocomplete="nickname" /></div>
+          <button class="primary-button" id="bigfive-start" type="button">开始测评 <span>→</span></button>
+          <p class="assessment-note">请按多数时候的真实状态作答，而不是你希望成为的样子。部分陈述是反向表述，凭第一反应选择即可。</p>
+        </section>
+
+        <section class="assessment-test" id="bigfive-test" hidden aria-live="polite">
+          <div class="test-status"><span id="bigfive-progress">第 1 / 50 题</span></div>
+          <div class="progress-track"><span id="bigfive-progress-bar"></span></div>
+          <div class="question-card"><p class="question-kicker">根据你的真实情况选择</p><h2 id="bigfive-question"></h2><div class="answer-options" id="bigfive-answers"></div></div>
+          <div class="test-actions"><button class="text-button" id="bigfive-previous" type="button" disabled>← 上一题</button><button class="primary-button" id="bigfive-next" type="button" disabled>下一题 <span>→</span></button></div>
+        </section>
+
+        <section class="assessment-results" id="bigfive-results" hidden>
+          <header class="report-header">
+            <p class="eyebrow">YOUR BIG FIVE REPORT</p>
+            <h1>你的大五人格报告</h1>
+            <p class="report-meta" id="bigfive-report-meta"></p>
+            <p class="results-summary" id="bigfive-summary"></p>
+            <div class="dimension-bars" id="bigfive-dims"></div>
+          </header>
+
+          <section class="report-block">
+            <p class="section-label">FIVE DIMENSIONS</p>
+            <h2>五个维度详解</h2>
+            <div class="report-copy" id="bigfive-detail"></div>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">COMBINATIONS</p>
+            <h2>维度组合解读</h2>
+            <div class="report-copy" id="bigfive-combos"></div>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">WORK &amp; ENVIRONMENT</p>
+            <h2>适合你的工作与环境</h2>
+            <div class="report-copy" id="bigfive-work"></div>
+          </section>
+
+          <p class="report-disclaimer" id="bigfive-disclaimer"></p>
+
+          <div class="result-actions"><button class="text-button" id="bigfive-restart" type="button">重新测评</button><button class="primary-button" id="bigfive-print" type="button">保存 / 打印报告 <span>↗</span></button></div>
+        </section>
+      </div>
+
+      <div class="view" id="view-post" hidden>
+        <article class="post">
+          <header class="post-header">
+            <a class="post-back" href="#/home">← 返回文章列表</a>
+            <p class="eyebrow"><span class="onair-dot"></span>CC-001 · TECH NOTE · 2026.07.28</p>
+            <h1>在 Windows 上重置 MySQL root 密码：别把 <code>mysql-init.sql</code> 固定在 C 盘根目录</h1>
+            <p class="lead">使用 <code>--init-file</code> 重置密码时，真正重要的不是临时文件放在哪里，而是 MySQL 进程能读取它，并且你会在完成后立即删除它。</p>
+            <p class="post-meta-strip"><span>5 MIN READ</span><span>WINDOWS · MYSQL 8.0</span><span>踩坑实录</span></p>
+          </header>
+
+          <section>
+            <h2><span class="post-h-idx">01</span>先说结论</h2>
+            <p>MySQL 官方文档用 <code>C:\mysql-init.txt</code> 作为示例路径，但这不是强制要求。你可以把临时 SQL 文件放在受控、MySQL 服务账户可读取的目录，例如安装器默认配置所在的 <code>C:\ProgramData\MySQL\MySQL Server 8.0\</code>。关键是启动命令中的 <code>--init-file</code> 必须指向它的实际绝对路径。</p>
+            <aside class="post-callout"><strong>适用范围</strong><p>本文面向以 Windows 服务方式安装的 MySQL Server 8.0。本机 MySQL 使用 Docker、XAMPP 或其他集成环境时，容器名称、数据卷与重置方式会不同，不要直接套用这些路径。</p></aside>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">02</span>原理与安全边界</h2>
+            <p>MySQL Server 启动时，会执行 <code>--init-file</code> 指定文件中的 SQL。将修改账户密码的语句放入该文件，就能在服务启动阶段完成密码重置。这种方法不需要以 <code>--skip-grant-tables</code> 关闭权限检查，也是官方 Windows 恢复流程使用的方式。</p>
+            <p>临时文件内含有明文新密码。因此，它只应在重置期间存在，不要放在桌面、下载目录、共享目录或会同步到网盘的位置。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">03</span>重置步骤</h2>
+            <h3>1. 确认服务名并停止 MySQL</h3>
+            <p>使用管理员身份打开 PowerShell。常见服务名是 <code>MySQL80</code>，但请先以实际输出为准：</p>
+            <pre><code>Get-Service -Name '*mysql*'
+Stop-Service -Name 'MySQL80'</code></pre>
+            <p>重置时必须确保没有其他 <code>mysqld</code> 进程占用同一个数据目录或端口。</p>
+
+            <h3>2. 创建一次性初始化文件</h3>
+            <p>在一个受控目录创建 <code>mysql-reset-init.sql</code>。文件只保留一条 SQL，并替换为你的强密码：</p>
+            <pre><code>ALTER USER 'root'@'localhost' IDENTIFIED BY 'ReplaceWith-A-Long-Unique-Password';</code></pre>
+            <p>如果你要重置的不是 <code>'root'@'localhost'</code>，必须改成实际的账户与主机组合。例如 <code>'root'@'%'</code> 是不同账户。</p>
+
+            <h3>3. 找到服务实际使用的 <code>my.ini</code></h3>
+            <p>不要猜配置路径。执行下面的命令，查看 <code>BINARY_PATH_NAME</code> 中的 <code>--defaults-file</code> 参数：</p>
+            <pre><code>sc.exe qc MySQL80</code></pre>
+            <p>使用 MySQL Installer 安装时，常见位置是 <code>C:\ProgramData\MySQL\MySQL Server 8.0\my.ini</code>，但自定义安装或升级过的环境可能不同。</p>
+
+            <h3>4. 使用初始化文件手动启动 MySQL</h3>
+            <p>在管理员命令提示符中进入 MySQL 的 <code>bin</code> 目录，再用你实际的路径启动。下面使用正斜杠，能避免 Windows 路径中的转义歧义：</p>
+            <pre><code>cd /d "C:\Program Files\MySQL\MySQL Server 8.0\bin"
+mysqld --defaults-file="C:/ProgramData/MySQL/MySQL Server 8.0/my.ini" --init-file="C:/ProgramData/MySQL/MySQL Server 8.0/mysql-reset-init.sql" --console</code></pre>
+            <p><code>--defaults-file</code> 应放在命令选项的最前面。<code>--console</code> 会将错误直接输出到窗口，便于确认初始化文件是否被读取。</p>
+
+            <h3>5. 清理文件并恢复正常服务</h3>
+            <ol>
+              <li>确认 MySQL 已成功启动并执行初始化 SQL。</li>
+              <li>按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 停止这次手动启动的 <code>mysqld</code>。</li>
+              <li>立即删除 <code>mysql-reset-init.sql</code>，不要保留含明文密码的副本。</li>
+              <li>正常启动 Windows 服务，并用新密码验证登录。</li>
+            </ol>
+            <pre><code>Start-Service -Name 'MySQL80'
+mysql -u root -p</code></pre>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">04</span>常见问题排查</h2>
+            <dl class="post-faq">
+              <div><dt>提示无法读取初始化文件</dt><dd>检查路径是否为绝对路径、文件是否真的以 <code>.sql</code> 结尾，而不是隐藏扩展名造成的 <code>.sql.txt</code>；同时确认运行 MySQL 的账户对该目录有读取权限。</dd></div>
+              <div><dt>启动后密码没有变化</dt><dd>优先检查目标账户是否准确。<code>'root'@'localhost'</code> 与 <code>'root'@'%'</code> 是两条不同的账户记录。</dd></div>
+              <div><dt>服务无法启动或端口已占用</dt><dd>确认 Windows 服务已停止，也检查任务管理器中是否还有遗留的 <code>mysqld.exe</code> 进程。必要时查看 <code>--console</code> 输出或 MySQL 错误日志。</dd></div>
+            </dl>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">05</span>这次踩坑留下的原则</h2>
+            <p>示例路径只是示例。比起机械地复制 <code>C:\mysql-init.txt</code>，更重要的是确认配置文件、服务账户和临时文件路径都属于你当前的实际环境。把临时文件放在受控目录、通过绝对路径引用，并在成功后删除，才是可重复且安全的操作方式。</p>
+          </section>
+
+          <section class="post-welcome">
+            <h2>写在后面 · 欢迎来到我的小角落</h2>
+            <p class="note-meta">FIRST NOTE · 2026.07.25</p>
+            <p>这个小站从一间音乐房开始，后来慢慢变成写东西的地方。比起追逐更新频率，我更希望它成为一间安静、随时可以回来的房间。</p>
+            <p>从音乐服务开始，慢慢把喜欢的工具和想法也搬进来。如果这里有你感兴趣的东西，或者发现哪里不对劲，欢迎在<em>首页底部留言板</em>留个言。</p>
+          </section>
+
+          <footer class="post-footer"><p>参考：<a href="https://dev.mysql.com/doc/mysql-windows-excerpt/8.0/en/resetting-permissions-windows.html" target="_blank" rel="noreferrer">MySQL 官方文档：在 Windows 上重置 root 密码</a></p><a href="#/home">← 返回文章列表</a></footer>
+        </article>
+      </div>
+
+      <div class="view" id="view-welcome" hidden>
+        <article class="post">
+          <header class="post-header">
+            <a class="post-back" href="#/home">← 返回文章列表</a>
+            <p class="eyebrow"><span class="onair-dot"></span>FIRST NOTE · 2026.07.25</p>
+            <h1>欢迎来到我的小角落</h1>
+            <p class="lead">这是这个小站的第一条笔记。</p>
+            <p class="post-meta-strip"><span>1 MIN READ</span><span>FIRST NOTE</span><span>2026.07.25</span></p>
+          </header>
+
+          <section>
+            <p>这里是 ChocoCake 留给自己的小站。比起追逐更新频率，我更希望它能成为一间安静、随时可以回来的房间。</p>
+            <p>从音乐服务开始，慢慢把喜欢的工具和想法也搬进来。如果这里有你感兴趣的东西，或者发现哪里不对劲，欢迎在<a href="#/guestbook">留言板</a>留个言。</p>
+          </section>
+
+          <footer class="post-footer"><a href="#/home">← 返回文章列表</a></footer>
+        </article>
+      </div>
+
+      <div class="view" id="view-asset" hidden>
+        <article class="post">
+          <header class="post-header">
+            <a class="post-back" href="#/home">← 返回文章列表</a>
+            <p class="eyebrow"><span class="onair-dot"></span>CC-002 · PROJECT NOTE · 2026.08.11</p>
+            <h1>自建一个本地优先的资产追踪 App</h1>
+            <p class="lead">不想用记账 App 和 Excel，干脆自己写一个：数据只在本地，行情自动同步，Flutter 一套代码多端复用。</p>
+            <p class="post-meta-strip"><span>6 MIN READ</span><span>FLUTTER · RIVERPOD · DRIFT</span><span>本地优先</span></p>
+          </header>
+
+          <section>
+            <h2><span class="post-h-idx">01</span>起因</h2>
+            <p>整理自己的资产时，我试过记账 App、Excel 表格和一些在线工具，但没有一个完全合意：记账 App 侧重消费记录，对持仓、成本、收益这些维度很弱；Excel 灵活，可行情不会自己更新，每天手动抄一遍太反人性；在线工具数据都存在别人的服务器上，我不想为了“记自己的账”交出隐私。</p>
+            <p>我想要的是一个<strong>本地优先</strong>的工具：数据只存在自己的设备上，不用注册账号，但行情能自动同步。找了一圈没有完全合适的，就决定自己写一个。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">02</span>技术选型</h2>
+            <ul>
+              <li><strong>Flutter</strong>：一套代码出 Android / iOS / Web / Windows。我平时用 Windows 桌面整理数据，出门用手机看，Web 版随时在浏览器打开——多端是我最看重的。</li>
+              <li><strong>Riverpod</strong>：状态管理，组合式、可测试，用下来比早期方案清爽不少。</li>
+              <li><strong>Drift（SQLite）</strong>：数据层。桌面端落 SQLite 文件，Web 端自动切到 IndexedDB，一套查询逻辑两端复用。</li>
+              <li><strong>行情数据</strong>：A 股/场内基金走新浪，场外基金走天天基金（盘中估值 + 官方净值），积存金跟上金所金价，外币用汇率接口。银行理财没有公开接口，只能手动更新净值 + 定期提醒。</li>
+            </ul>
+            <p>数据全部存在本机，备份用 JSON/SQLite 导出导入，跨设备迁移靠这个。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">03</span>功能与取舍</h2>
+            <ul>
+              <li>交易流水（买入/卖出/分红/转入转出）作为成本与收益的计算基础；</li>
+              <li>仪表盘：净值曲线、资产配置、收益分析；</li>
+              <li>规则引擎提醒：集中度风险、股债比例偏离、单日跌幅预警、还款/定投日提醒；</li>
+              <li>“够用就好”贯穿始终：不做行情推送、不做社交、不做云端，凡是能本地解决的都本地解决。</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">04</span>踩坑记录</h2>
+            <p>最折磨人的是 <strong>Flutter Web 部署</strong>，前后踩了两个大坑：</p>
+            <ul>
+              <li><strong>白屏问题</strong>：Web 构建必须指定 <code>--base-href</code>，否则资源按根路径找，部署在子路径下就整页空白。我第一次部署到 GitHub Pages 就栽在这——路径要匹配 <code>/asset-tracker/</code>。</li>
+              <li><strong>Service Worker 缓存</strong>：Flutter Web 自带 Service Worker，浏览器会把旧版本缓存住。“改了代码、页面还是旧的”十有八九是它在作怪，需要清站点数据或等新缓存生效。</li>
+              <li><strong>本地双击测试无效</strong>：Flutter Web 不能用 <code>file://</code> 双击打开验证，必须起一个静态服务器（<code>python -m http.server</code>），否则永远是白屏。</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">05</span>现状与下一步</h2>
+            <p>项目代码在 <a href="https://github.com/squarelimber/asset-tracker" target="_blank" rel="noreferrer">GitHub</a>，Web 版通过 GitHub Actions 自动部署到 GitHub Pages，博客首页的“资产追踪”入口直接跳转过去。数据本地存储，换设备用导出/导入迁移。</p>
+            <p>接下来想补的：交易流水 UI 的打磨、更多资产类型、移动端本地通知，以及把规则引擎的提醒做得更细。</p>
+          </section>
+
+          <footer class="post-footer"><p>项目：<a href="https://github.com/squarelimber/asset-tracker" target="_blank" rel="noreferrer">squarelimber/asset-tracker</a></p><a href="#/home">← 返回文章列表</a></footer>
+        </article>
+        <aside class="post-callout"><strong>免责声明</strong><p>本文仅记录个人项目的设计与实现，不构成任何投资建议。行情数据来自第三方免费接口，可能存在延迟或误差。</p></aside>
+      </div>
+
+      <div class="view" id="view-qwen" hidden>
+        <article class="post">
+          <header class="post-header">
+            <a class="post-back" href="#/home">← 返回文章列表</a>
+            <p class="eyebrow"><span class="onair-dot"></span>CC-003 · TECH NOTE · 2026.08.18</p>
+            <h1>Qwen3.8-27B 本地部署与 OpenCode 实战优化攻略：24GB 显存下的 llama.cpp、MTP、推理与上下文调优</h1>
+            <p class="lead">在 24GB 显存的 Windows 机器上跑 Qwen3.8-27B Q4_K_M 并接入 OpenCode 做 Coding Agent 的完整记录：从 missing tensor 加载失败、llama.cpp 版本混乱，到 reasoning 分档、KV Cache 量化与 MTP 加速的取舍。</p>
+            <p class="post-meta-strip"><span>12 MIN READ</span><span>LLAMA.CPP · OPENCODE</span><span>本地大模型</span></p>
+          </header>
+
+          <section>
+            <h2><span class="post-h-idx">01</span>环境与目标</h2>
+            <p>硬件环境是 Windows + NVIDIA 24GB 显存 + 32GB 系统内存，推理引擎用 llama.cpp，模型是 <code>Qwen3.8-27B Q4_K_M</code>，上层接 OpenCode 作为本地 Coding Agent。目标很直接：模型要能在本机稳定加载，Agent 干活时上下文够用、速度可接受。</p>
+            <h3>为什么 24GB 显存跑得动 Q4_K_M</h3>
+            <p>27B 参数的模型在 Q4_K_M 量化下，权重本体大约占用 16–17GB 显存。24GB 显卡加载后还剩 6–7GB，这部分要留给 KV Cache、计算缓冲和 CUDA 上下文。所以“能加载”和“能舒服地用”是两回事。</p>
+            <h3>模型能加载，不等于能随意开 64K / 128K</h3>
+            <p>KV Cache 的大小随上下文长度线性增长，且与模型层数、KV head 数、精度直接相关。32K 上下文下的 KV Cache 可能就要吃掉几个 GB，64K、128K 则成倍放大。粗略估算的公式是：每 token 占用 ≈ 2 × 层数 × KV head 数 × head 维度 × 每元素字节数，再乘以上下文长度。其中层数和 KV head 数由模型决定，上下文长度是你自己选的变量，精度（f16 / q8_0 / q4_0）是手里最直接的杠杆。模型权重只是显存账单的一部分，上下文才是真正的弹性开销——这也是后文所有 KV Cache 优化的出发点。</p>
+            <h3>32GB 系统内存的意义</h3>
+            <p>32GB RAM 提供三重保障：GGUF 加载阶段模型文件会先进内存再上传 GPU；当显存不够时可以 offload 部分层到 CPU 作为兜底；Windows 文件缓存也依赖内存。对本地跑大模型来说，内存是“能不能跑起来”的底线，显存才是“能跑多快、上下文能开多大”的天花板。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">02</span>踩坑一：missing tensor，不是显存问题</h2>
+            <p>最初使用的 GGUF 是 <code>lmstudio-community/Qwen3.8-27B-Q4_K_M.gguf</code>，通过 llama.cpp 加载直接失败：</p>
+            <pre><code>llama_model_load: error loading model: missing tensor 'blk.64.ssm_conv1d.weight'
+llama_model_load_from_file_impl: failed to load model</code></pre>
+            <p>当时手上有两个 llama.cpp：Unsloth 目录下编译的 <code>version: 1 (ac33f03)</code>，以及手动下载的 <code>llama-b8833-bin-win-cuda-13.1-x64</code>，两个都加载失败。第一反应容易滑向“显存不够”，但这里必须把两类问题分开：</p>
+            <ul>
+              <li><strong>CUDA OOM</strong>：显存不足，报错里会有 out of memory / allocation failed，调 <code>--n-gpu-layers</code>、<code>--ctx-size</code> 有意义。</li>
+              <li><strong>missing tensor</strong>：GGUF 文件里缺少模型架构要求的张量，是架构支持或导出兼容问题，调任何性能参数都没用。</li>
+            </ul>
+            <p>GGUF 本质上是一个容器格式，把权重张量按名字打包。加载时 llama.cpp 会根据模型架构声明检查“我需要的张量是否都在”。Qwen3.8 引入了 SSM（状态空间模型）/ MTP（多 token 预测）混合架构，<code>blk.64.ssm_conv1d.weight</code> 正是这类新结构的张量。第三方社区 GGUF 在导出时可能只覆盖了旧架构的张量集合，或者与某个 llama.cpp 版本的架构解析不一致，于是出现“文件存在、张量缺失”。</p>
+            <p>当时的诊断路径是：先 dump 这个 GGUF 的张量清单，和 llama.cpp 对该架构要求的张量列表对比，确认 ssm 相关张量确实缺失，而不是加载器解析 bug；再注意到两个不同来源的构建报的是同一个张量名，说明问题大概率在 GGUF 文件本身，而不是某次编译出错。这两步做完，“换 GGUF 来源”就成了比“调参数”合理得多的下一步。</p>
+            <aside class="post-callout"><strong>排障顺序</strong><p>出现架构相关的 missing tensor 时，不要第一时间去调 GPU layers、batch、context。正确顺序是：确认 llama.cpp 版本 → 确认实际调用的是哪个 llama 可执行文件 → 确认 GGUF 来源 → 优先使用模型作者/官方推荐的 GGUF → 用最简单参数验证能加载 → 再做性能优化。</p></aside>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">03</span>踩坑二：Windows 下到底哪个 llama.cpp 在跑</h2>
+            <p>排查中一个隐蔽的坑：PowerShell 里输入 <code>llama</code> 和直接运行 <code>.\llama-server.exe</code>，不一定是同一个程序。这台机器上同时存在 WinGet 安装的 llama.cpp、Unsloth 自带的 llama.cpp、手动下载的构建，甚至自己编译过的版本。如果 PATH 里排在前面的不是你以为的那一个，就会出现“明明已经更新了 llama.cpp，模型还是加载失败”的灵异现象。</p>
+            <p>确认实际调用路径：</p>
+            <pre><code>Get-Command llama
+where.exe llama</code></pre>
+            <p>确认当前正在运行的 llama-server 进程来自哪里：</p>
+            <pre><code>Get-Process | Where-Object {
+    $_.ProcessName -like "*llama*"
+} | Select-Object Id, ProcessName, Path</code></pre>
+            <p>最终确认：实际生效的是 WinGet 安装的新版 llama.cpp，位于 <code>C:\Users\xiaobai\AppData\Local\Microsoft\WinGet\Packages\ggml.llamacpp_...\llama.exe</code>。之前一直用旧版构建加载，自然一直失败。顺带一提，WinGet 安装的 llama.cpp 更新后路径不变、版本会变，配合 <code>Get-Command</code> 随时确认实际版本，比手动管理多个下载目录省心得多——这次问题的根因之一就是手动下载目录里躺着一个旧构建，而 PATH 指向了别处。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">04</span>解法：llama serve -hf 官方 GGUF</h2>
+            <p>确认版本问题后，换成官方推荐的 GGUF，一条命令正常下载并运行：</p>
+            <pre><code>llama serve -hf unsloth/Qwen3.8-27B-GGUF:Q4_K_M -c 4096 --port 18080</code></pre>
+            <p>这条命令当时起到两个作用：一是验证问题出在旧版 llama.cpp 构建上，而不是机器或显存；二是官方 GGUF 是最可靠的来源，它能跑通，说明链路没问题，可以往下走。<code>-hf</code> 的优点也很明显：自动从 Hugging Face 拉取、走 llama.cpp 自己的缓存机制、版本可追溯，换量化版本（比如 Q5_K_M）只改仓库 tag。</p>
+            <p>日常实际使用里，启动脚本最终用 <code>-m</code> 指向本地 GGUF 文件（见文末完整配置），原因是本地路径固定、启动不走网络、更容易复现。但原则不变：<strong>GGUF 来源必须可信</strong>——新架构模型优先选官方或模型作者推荐的导出。加载成功后，最简单的验证是打开 server 自带的 Web UI 发一句话，或者用 curl 打一次 <code>/v1/chat/completions</code>，确认输出正常，再谈后面的性能优化。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">05</span>Reasoning 控制：Qwen3.8 容易过度思考</h2>
+            <p>模型跑起来后，实际使用中发现 Qwen3.8 的一个真实问题：<strong>容易过度思考</strong>。作为 Coding Agent 时如果完全不限制 reasoning，简单改个 bug 也会先做一大段分析：输出速度下降、reasoning 本身消耗大量 context、Agent 更容易触发 context overflow，最终代码修改任务反而变慢。</p>
+            <p>llama.cpp 用 <code>--reasoning on</code> 开启思考，但先把四个容易混淆的概念分开：</p>
+            <ul>
+              <li><code>--temp</code>：控制采样随机性，不是思考开关；</li>
+              <li><code>--top-p</code> / <code>--top-k</code>：控制候选 token 的采样范围；</li>
+              <li><code>--reasoning on</code>：控制是否启用思考；</li>
+              <li>reasoning budget：控制思考最多消耗多少 token。</li>
+            </ul>
+            <p>把 temperature 当 reasoning 控制器是一个常见误区——调低 temperature 只是让输出更确定，并不会让模型“少想一点”。</p>
+            <h3>Low / Medium / High 三档</h3>
+            <p>实际需求不是让 Qwen3.8 无限思考，而是按任务复杂度分档：</p>
+            <pre><code>Low      1024 tokens
+Medium   4096 tokens
+High     12288 tokens</code></pre>
+            <ul>
+              <li><strong>Low</strong>：简单代码修改、小型重构、翻译、简单解释、修改明显 bug；</li>
+              <li><strong>Medium</strong>：一般 Debug、中等复杂度代码、多文件修改、一般技术问题；</li>
+              <li><strong>High</strong>：复杂 Debug、架构设计、大型重构、需要深入推理的问题。</li>
+            </ul>
+            <p>核心思想：<strong>不是所有 Coding Agent 任务都值得消耗大量 reasoning token</strong>。思考预算本身也是 context 开销，给简单任务配 High 档，等于把宝贵的上下文窗口花在无意义的分析上。</p>
+            <p>开启 reasoning 后，模型的思考内容会作为单独的 reasoning 部分返回，在 OpenCode 里表现为回答前的一段长分析。观察实际任务里 reasoning 占了多大比例，是校准分档阈值的依据：如果 Low 档的 1024 token 已经够覆盖简单任务的思考，那把默认档配得更高就是纯浪费；反过来，如果 High 档的 12288 token 对复杂 Debug 仍然不够用，要怀疑的是任务拆分方式，而不是继续加预算。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">06</span>reasoning_effort 不等于 thinking_budget_tokens</h2>
+            <p>OpenAI 系模型常见的 <code>reasoning_effort: low / medium / high</code>，在 llama.cpp + Qwen3.8 这条链路上不能想当然地认为天然等价。更直接、更可控的方式是 <code>thinking_budget_tokens</code>——直接限定 reasoning 的 token 上限，而不是依赖后端把“effort”翻译成某个具体预算。</p>
+            <aside class="post-callout"><strong>兼容性需要验证</strong><p>OpenCode 能否通过当前版本的 provider / AI SDK 把 <code>thinking_budget_tokens</code> 正确透传给 llama.cpp，取决于具体的 OpenCode 与 AI SDK 版本。本文不声称“在 OpenCode 写 variants 就一定生效”，实际接入时需要发请求抓一次 payload 确认参数真正到达了后端。</p></aside>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">07</span>OpenCode 接入 llama.cpp</h2>
+            <p>llama.cpp 的 server 暴露 OpenAI-compatible API，OpenCode 通过 <code>@ai-sdk/openai-compatible</code> 接入：</p>
+            <pre><code>{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "llama.cpp/unsloth/Qwen3.8-27B-GGUF:Q4_K_M",
+  "provider": {
+    "llama.cpp": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "llama.cpp Qwen3.8 27B Q4_K_M",
+      "options": {
+        "baseURL": "http://127.0.0.1:18080/v1",
+        "apiKey": "local",
+        "timeout": 600000
+      },
+      "models": {
+        "unsloth/Qwen3.8-27B-GGUF:Q4_K_M": {
+          "name": "Qwen3.8 27B Q4_K_M Local",
+          "limit": {
+            "context": 32768,
+            "output": 16384
+          }
+        }
+      }
+    }
+  }
+}</code></pre>
+            <p>这里最关键的一条：<strong>OpenCode 的 <code>limit.context</code> 必须与 llama.cpp 的 <code>--ctx-size</code> 保持一致</strong>。如果后端实际只开了 32768，而 OpenCode 配置成 131072，OpenCode 会认为模型支持 128K 并据此规划上下文，后端到 32K 就溢出，最终报 context overflow。声明大于实际，是本地部署里最容易被忽视的坑。</p>
+            <p>另一个容易被忽视的字段是 <code>timeout</code>。本地 27B 模型处理长 prompt 加上 reasoning，单次请求耗时可能达到几十秒甚至更久，AI SDK 的默认超时往往不够用，这里显式设成 600000ms（10 分钟），避免长任务被客户端提前掐断，表现为“模型卡死”而实际只是慢。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">08</span>为什么 Coding Agent 比普通聊天更容易爆 context</h2>
+            <p>普通聊天的上下文构成很简单：system prompt + 用户消息 + 模型回复。而 Coding Agent 一轮任务里会塞进：</p>
+            <pre><code>system prompt
++ 用户需求
++ 历史对话
++ 读取的代码文件
++ tool calls
++ tool results
++ 终端输出
++ git diff
++ reasoning
++ 之前的 agent steps</code></pre>
+            <p>文件内容、工具结果、终端输出这些大块头每一项都可能是几千 token：读一个两三千行的源文件、跑一次输出冗长的构建命令、贴一次完整的 git diff，单步就可能吃掉上万 token。多轮下来增长非常快，而且这些内容大多无法裁剪——Agent 需要它们才能继续干活。所以不能只看模型宣传的理论上下文长度，真正要算的是：</p>
+            <p><strong>实际可用 context = 模型 context window − system prompt、历史消息、工具调用、reasoning 已占用的空间。</strong></p>
+            <p>实际使用中 32K 经常不够用，这就是后文一路把上下文提到 128K 的直接原因。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">09</span>从 32K 到 128K：KV Cache 量化</h2>
+            <p>把 <code>--ctx-size</code> 从 32768 提到 65536，OpenCode 侧同步改成 65536，方向没问题，但立刻撞上显存墙：模型本体已经占了 16–17GB，剩余 6–7GB 无法无限容纳 KV Cache。上下文翻倍，KV Cache 也大致翻倍，f16 精度下 64K 很可能直接放不下。</p>
+            <p>解法是 KV Cache 量化：</p>
+            <pre><code>--cache-type-k q8_0
+--cache-type-v q8_0</code></pre>
+            <p>把 K/V 缓存从 f16 降到 q8_0，显存占用大幅下降，精度损失在多数场景可接受。但 q8_0 下的 64K 对长任务 Agent 仍然不够，继续上探 128K 就要再降一档：</p>
+            <pre><code>--cache-type-k q4_0
+--cache-type-v q4_0</code></pre>
+            <p>Q4 KV 对精度的牺牲更明显，长上下文中检索早期信息的可靠性会受影响。对 Coding Agent 这种强依赖“记住前面读过的代码”的场景，常规建议是<strong>从 Q8_0 开始</strong>，确认显存仍不够再考虑 Q4_0。这套配置里目标是 128K 上下文，q4_0 就是为它付的代价——用精度换上下文。风险是超长任务中模型对早期内容的回忆能力可能下降，实际使用如果观察到这类问题，回退 q8_0 + 64K 即可。另外 <code>--flash-attn on</code> 也会降低 attention 相关的显存与计算开销，和 KV 量化是同一方向上的两个杠杆，可以叠加。取舍链很直白：</p>
+            <pre><code>更高 KV 精度 → 更高显存占用 → 更小可用 context
+更低 KV 精度 → 更低显存占用 → 更大 context</code></pre>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">10</span>MTP 加速：Qwen3.8 自带的多 token 预测</h2>
+            <p>解决“能不能跑”之后，最大的问题变成了“跑得多快”：Qwen3.8-27B Q4_K_M 能跑，但生成速度不够快。Qwen3.8 自带 MTP（Multi-Token Prediction）结构，llama.cpp 支持把它用作投机解码的草稿器：</p>
+            <pre><code>--spec-type draft-mtp
+--spec-draft-n-max 2</code></pre>
+            <p>MTP 的原理不是“让 GPU 算得更快”，而是改变生成方式：</p>
+            <pre><code>正常生成：token 1 → token 2 → token 3 → token 4（逐个串行）
+MTP：一次预测多个未来 token → 主模型验证 → 接受正确的部分
+      → 有效 decode throughput 提升</code></pre>
+            <p>每一步能“免费”验证多个候选 token，接受率高的位置等于一次前向出了多个 token。但实际收益取决于 GPU、batch、上下文长度、draft 数量和接受率，<strong>不能保证固定倍数加速</strong>，必须以实测为准。</p>
+            <h3>为什么 draft 数量不能一开始就开大</h3>
+            <p>建议从 <code>--spec-draft-n-max 2</code> 起步，再逐步测 3、4，而不是想当然认为 4 比 2 快。draft 数量增加会带来更多显存占用、更多计算量、更复杂的 kernel workload，接受率也可能随草稿长度衰减，有效收益未必线性增长，还可能引入稳定性问题。正确做法是固定同一批测试提示词（最好覆盖“长 prompt 短输出”和“短 prompt 长输出”两类），逐档对比 token/s 和稳定性，用数据决定留在哪一档。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">11</span>实际在用的完整配置</h2>
+            <aside class="post-callout"><strong>注意</strong><p>下面是实际在用的启动脚本：128K 上下文 + KV q4_0 + MTP，模型用 LM Studio 缓存目录里的本地 GGUF。它不是 benchmark 出来的“理论最优解”，而是 24GB 显存下“上下文尽量大、速度可接受、能稳定跑”的取舍结果；是否最优仍需固定测试集逐档对比确认。</p></aside>
+            <h3>llama.cpp 启动脚本（PowerShell）</h3>
+            <pre><code>$exe = 'llama'
+&amp; $exe serve `
+  -m 'D:\.lmstudio\models\lmstudio-community\Qwen3.8-27B-Q4_K_M.gguf' `
+  --host 0.0.0.0 `
+  --port 18080 `
+  --ctx-size 131072 `
+  --parallel 1 `
+  --n-gpu-layers 99 `
+  --flash-attn on `
+  --batch-size 2048 `
+  --ubatch-size 512 `
+  --cache-type-k q4_0 `
+  --cache-type-v q4_0 `
+  --jinja `
+  --reasoning on `
+  --reasoning-preserve `
+  --spec-type draft-mtp `
+  --spec-draft-n-max 2 `
+  --temp 0.6 `
+  --top-k 20 `
+  --top-p 0.95 `
+  --min-p 0 `
+  --no-warmup
+
+Write-Host ""
+Write-Host "llama-server exited with code: $LASTEXITCODE"
+Read-Host "Press Enter to exit"</code></pre>
+            <p>参数要点：<code>-m</code> 直接指向 LM Studio 缓存目录里的本地 GGUF，启动时不走网络、不查缓存目录，路径固定可复现；<code>--ctx-size 131072</code> 把上下文拉到 128K；<code>--parallel 1</code> 单 slot，全部显存留给上下文而不是多并发；<code>--cache-type-k/v q4_0</code> 是 128K 能放下的关键——q8_0 在 64K 之后继续翻倍就顶不住了，代价是长上下文中检索早期信息的精度下降；<code>--reasoning-preserve</code> 在多轮对话中保留历史 reasoning 内容，Agent 跨轮次引用前面的分析时不用重新思考；<code>--n-gpu-layers 99</code> 尽量把层全部放 GPU；<code>--flash-attn on</code> 降低 attention 的显存与计算开销；<code>--batch-size 2048 / --ubatch-size 512</code> 平衡 prompt 处理吞吐与显存峰值；<code>--jinja</code> 使用模型自带的 chat template；采样参数 <code>--temp 0.6 --top-k 20 --top-p 0.95</code> 偏稳定输出。脚本末尾的 <code>Write-Host</code> + <code>Read-Host</code> 是为了双击运行时窗口不会随进程退出直接消失，方便看到退出码。</p>
+            <p>测试时建议固定记录这几项指标：模型加载耗时、首 token 延迟、生成速度 token/s、峰值显存占用，以及同一任务下 OpenCode 的完整耗时。这样 128K 与 64K、KV q4_0 与 q8_0、MTP 开与关、draft 2/3/4 之间的差异才有可比性，而不是凭“感觉快了一点”下结论。如果某档配置在长上下文任务中出现输出质量下降或异常截断，优先把 KV 量化换回更高精度、或降低上下文长度，再考虑其他变量。</p>
+            <h3>OpenCode 配置</h3>
+            <pre><code>{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "llama.cpp/unsloth/Qwen3.8-27B-GGUF:Q4_K_M",
+  "provider": {
+    "llama.cpp": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "llama.cpp Qwen3.8 27B Q4_K_M",
+      "options": {
+        "baseURL": "http://127.0.0.1:18080/v1",
+        "apiKey": "local",
+        "timeout": 600000
+      },
+      "models": {
+        "unsloth/Qwen3.8-27B-GGUF:Q4_K_M": {
+          "name": "Qwen3.8 27B Q4_K_M Local",
+          "limit": {
+            "context": 131072,
+            "output": 16384
+          }
+        }
+      }
+    }
+  }
+}</code></pre>
+            <p>注意 <code>limit.context</code> 已同步改为 131072，与 <code>--ctx-size</code> 对齐。</p>
+            <h3>24GB 显存下优先优化什么</h3>
+            <p>把速度、context、reasoning、显存、模型质量放在一起权衡，优先级大致是：</p>
+            <ol>
+              <li><strong>先保证能加载</strong>：llama.cpp 版本与 GGUF 来源正确，这是 1 和 0 的问题；</li>
+              <li><strong>再对齐 context 声明</strong>：OpenCode 与 llama.cpp 的上下文一致，避免声明大于实际；</li>
+              <li><strong>然后买 context</strong>：KV 量化换上下文（最终 q4_0 换到 128K），这是 Coding Agent 最缺的资源；</li>
+              <li><strong>接着控 reasoning</strong>：按任务分 Low / Medium / High 档，把思考预算花在刀刃上；</li>
+              <li><strong>最后提速</strong>：MTP 从 draft 2 起步逐档实测，接受率不行就回退。</li>
+            </ol>
+            <p>这套顺序背后的逻辑：显存是硬约束，context 和 reasoning 是显存的两笔弹性开销，速度优化（MTP、flash-attn）是在前两者确定之后才谈得上的事。跳过前面直接调速，大概率是在一个跑不起来的配置上浪费时间。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">12</span>这次踩坑留下的原则</h2>
+            <dl class="post-faq">
+              <div><dt>missing tensor 和 OOM 是两类问题</dt><dd>前者是架构支持 / GGUF 导出兼容问题，调性能参数无效；后者才是显存问题。先看报错类型，再决定往哪个方向查。</dd></div>
+              <div><dt>永远确认实际运行的二进制</dt><dd>Windows 上多版本 llama.cpp 共存很常见，<code>Get-Command llama</code> 和 <code>where.exe llama</code> 是最快的确认方式。</dd></div>
+              <div><dt>GGUF 优先选官方 / 模型作者推荐的</dt><dd>新架构模型（SSM / MTP）尤其如此，第三方导出的张量集合可能不完整。</dd></div>
+              <div><dt>声明的 context 必须等于实际的 context</dt><dd>Agent 框架按声明规划上下文，后端按实际执行，两边不一致就是定时炸弹。</dd></div>
+              <div><dt>所有“优化”都要区分已验证与待测试</dt><dd>128K + KV q4_0 + MTP 是实际在用的配置，但是否最优仍待固定测试集逐档 benchmark 确认。</dd></div>
+            </dl>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">13</span>最后：这篇文章本身就是“本地模型 + OpenCode”的产物</h2>
+            <p>值得单独说明的是：这篇文章从踩坑记录整理、分节起草，到 PowerShell 启动脚本、OpenCode 配置和站点测试，都是由跑在本机 24GB 显存上的 Qwen3.8-27B Q4_K_M 通过 OpenCode 完成的——llama.cpp 负责推理，OpenCode 作为 Coding Agent 驱动读文件、写代码、跑 <code>npm test</code>。全文基于真实部署记录，未验证的部分也都如实标注。换句话说，这篇文章既是攻略，也是这套“本地模型写博客”工作流的现场演示，文中配置可以直接拿来复现。</p>
+          </section>
+
+          <footer class="post-footer"><p>参考：<a href="https://huggingface.co/unsloth/Qwen3.8-27B-GGUF" target="_blank" rel="noreferrer">unsloth/Qwen3.8-27B-GGUF</a> · <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noreferrer">llama.cpp</a> · <a href="https://opencode.ai" target="_blank" rel="noreferrer">OpenCode</a></p><a href="#/home">← 返回文章列表</a></footer>
+        </article>
+      </div>
+
+      <div class="view" id="view-ytdlp" hidden>
+        <article class="post">
+          <header class="post-header">
+            <a class="post-back" href="#/home">← 返回文章列表</a>
+            <p class="eyebrow"><span class="onair-dot"></span>CC-004 · TECH NOTE · 2026.08.19</p>
+            <h1>yt-dlp 下载 YouTube 403 踩坑全记录：缺少登录 Cookie、Cookie 轮换与账号信誉降级</h1>
+            <p class="lead">NAS 上的音乐同步项目（网易云 / ListenBrainz → Navidrome）用 yt-dlp 做 YouTube 兜底源时频繁 403。本文记录完整排查：逐一排除版本 / JS 运行时 / 网络 / 地区锁后，根因是<strong>缺少登录 Cookie</strong>——匿名请求被风控，出口 IP 只是加剧因素。附 Cookie“永不轮换”导出法与最终的格式策略。</p>
+            <p class="post-meta-strip"><span>10 MIN READ</span><span>YT-DLP · NAVIDROME</span><span>风控实录</span></p>
+          </header>
+
+          <section>
+            <h2><span class="post-h-idx">01</span>背景：同步链路里的 YouTube 兜底</h2>
+            <p>项目是 <a href="https://github.com/squarelimber/netease-navidrome-sync" target="_blank" rel="noreferrer">netease-navidrome-sync</a>：把网易云 / ListenBrainz 的歌同步到 Navidrome。链路里有一层兜底——当主源下载失败时，降级到 yt-dlp 从 YouTube 搜索并下载音频。这个环节频繁出现：</p>
+            <pre><code>ERROR: [youtube] xxxx: HTTP Error 403: Forbidden</code></pre>
+            <p>403 是间歇性的：同一个视频今天下不了、过几天又能下。这种“时好时坏”比稳定失败更难查，因为它会不断把你引向错误的方向。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">02</span>排查：逐一排除</h2>
+            <p>按“最容易解释 → 最难解释”的顺序过了一遍常见原因：</p>
+            <ul>
+              <li><strong>yt-dlp 版本过旧</strong>：容器内查版本，2026.07.04，是新版。❌</li>
+              <li><strong>缺 JS 运行时</strong>（解 JS 挑战 / PO Token 需要）：Deno 2.3.3 已装，挑战能解。❌</li>
+              <li><strong>网络不通</strong>：直连 YouTube 返回 200，连通正常。❌</li>
+              <li><strong>视频地区锁</strong>：换视频、带 Cookie 对比，同一视频后来能下。❌</li>
+              <li><strong>出口 IP 被风控</strong>：查出口 IP 是 <code>179.255.152.193</code>（巴西代理段），非住宅 IP，看起来嫌疑很大，但它只是<strong>加剧因素</strong>，不是根因。</li>
+            </ul>
+            <p>前四项排除掉之后，方向指向“风控”。出口 IP 是第一个嫌疑人：非住宅代理段、间歇性拦截，正好能解释“时好时坏”。但真正验证下来，<strong>决定性的变量是登录态</strong>——同一个出口 IP，匿名请求频繁 403，带上登录 Cookie 后稳定下载。IP 只是放大了匿名请求被风控的概率，根因是请求本身没有账号身份。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">03</span>发现一：根因是缺少登录 Cookie</h2>
+            <p>带 YouTube 登录 Cookie 后，同一视频成功下载 4.06MiB m4a，403 基本消失。yt-dlp 调用时附加 <code>--cookies &lt;file&gt;</code> 即可。</p>
+            <p>回头看，这才是根因：匿名请求在 YouTube 眼里是“无名氏 + 非住宅 IP”，风控权重最高；带上登录 Cookie 后，请求变成“有身份的登录用户”，同一出口 IP 下也能稳定通过。出口 IP 从头到尾只是加剧因素——它提高了匿名请求被拦的概率，但真正让 403 消失的是账号身份，不是换 IP。</p>
+            <p>但马上遇到第二个问题：Cookie 不是导一次就完事的。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">04</span>发现二：Cookie 会被轮换，官方有“永不轮换”导出法</h2>
+            <p>yt-dlp 官方 wiki 明确写了：<strong>只要浏览器里有开着的 YouTube 标签页，Google 就会持续轮换 Cookie</strong>。也就是说，日常在浏览器里看 YouTube 的账号，导出的 Cookie 过几天就失效。官方解法是利用“Google 只轮换活着的会话”这一点：</p>
+            <ol>
+              <li>打开<strong>无痕窗口</strong>，登录 YouTube；</li>
+              <li><strong>同一个标签页</strong>访问 <code>https://www.youtube.com/robots.txt</code>（无痕窗口内仅此一个标签）；</li>
+              <li>用扩展（Get cookies.txt LOCALLY）导出 <code>youtube.com</code> 的 Cookie；</li>
+              <li><strong>立刻关闭整个无痕窗口</strong>，之后永不再打开该会话。</li>
+            </ol>
+            <p>原理：导出后会话即“死”，没有可轮换的标签页，Cookie 可以维持数周到数月。这是整个方案里性价比最高的一步。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">05</span>发现三：「The page needs to be reloaded」不是 403</h2>
+            <p>用新账号 Cookie 测试时报的这个错，一开始被归到 403 一类，其实是完全不同的东西——它是 yt-dlp 的兜底错误，含义是<strong>“所有客户端都没拿到可下载格式”</strong>。verbose 日志里的真实失败链：</p>
+            <pre><code>tv_downgraded player response playability status: UNPLAYABLE
+Some web_safari client https formats have been skipped ... YouTube is forcing SABR streaming
+ERROR: The page needs to be reloaded.</code></pre>
+            <p>即：web 系客户端被降级 → tv 客户端返回 UNPLAYABLE → web_safari 被强制走 <strong>SABR</strong>（YouTube 新流协议）拿不到直链 URL → 无格式可用。这个错误和 403 的解决方向完全不同，归类错了后面全白查。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">06</span>发现四：格式列表因账号信誉而异（最有价值的发现）</h2>
+            <p>对同一视频，不同账号的 Cookie 拿到的可用格式完全不同。</p>
+            <p><strong>新账号 Cookie</strong>——一个纯音频流都没有，全是视频+音频合并的 mp4：</p>
+            <pre><code>ID  EXT   RESOLUTION  PROTO  CODECS
+91  mp4   256x144     m3u8   avc1.4D400B mp4a.40.5   ← 视频+音频
+92  mp4   426x240     m3u8   avc1.4D4015 mp4a.40.5
+93  mp4   640x360     m3u8   avc1.4D4016 mp4a.40.2
+18  mp4   640x360     https  avc1.42001E mp4a.40.2   ← 视频+音频
+94/95/96 ...                                   ← 全是合并流</code></pre>
+            <p>所以 <code>bestaudio</code>（纯音频选择器）报 <code>Requested format is not available</code>，而 <code>-f 18</code>（合并流）能下。<strong>主账号（老账号）Cookie</strong>——完整格式集，纯音频 m4a（itag 140/251）正常下载。</p>
+            <aside class="post-callout"><strong>结论</strong><p>YouTube 按账号信誉 / 资历返回格式集。有历史沉淀的老账号拿得到全套（含纯音频流）；新注册 / 低信誉账号被降级，只给合并流。“换账号”和“换 IP”是两个独立变量，排查时不能混在一起。</p></aside>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">07</span>排错方法论上的两个坑</h2>
+            <ul>
+              <li><strong><code>--no-download</code> 只验证元数据解析，不验证媒体下载。</strong>403 发生在“拿到 URL 后拉流”阶段，只测格式解析会得出错误结论。验证必须真下载落盘。</li>
+              <li><strong>不要望文生义地归类错误。</strong><code>The page needs to be reloaded</code> 与 403 是完全不同的错误，前者要看 verbose 里各客户端的真实失败原因。</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">08</span>落地的代码改动</h2>
+            <ul>
+              <li><code>49843f0</code> — yt-dlp 403 熔断器：连续 5 次 403 → 冷却 1 小时。防止撞墙猛打加重风控；</li>
+              <li><code>ee2fd08</code> — 去掉 403 单曲退避重试（会拖长整个同步流程），只保留熔断；</li>
+              <li><code>4b60007</code> — 应用集成 <code>download.ytdlp_cookies_file</code> 配置项：文件存在时 yt-dlp 自动附加 <code>--cookies</code>；Cookie 失效后重新导出覆盖文件即可，无需改代码 / 重启；</li>
+              <li>下载格式串改为 <code>bestaudio[ext=m4a]/bestaudio</code>：<strong>只取纯音频</strong>，拿不到就失败、交给源链下一个源（netease/kuwo/migu…），绝不回退视频流——音乐库不能混进 MP4 视频。</li>
+            </ul>
+            <p>最后一条是原则性决策：宁可这首歌这次同步失败，也不能让视频流混进音乐库。源链的价值就在于“这个源不行就换下一个”，兜底源自己兜底失败是正常且期望的行为。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">09</span>遗留问题与后续方向</h2>
+            <p><strong>核心矛盾</strong>：能稳定拿到 m4a 的是主账号，但主账号日常在浏览器使用 → Cookie 必被轮换 → 又回到“定期手动重导”的麻烦。三条路：</p>
+            <ol>
+              <li><strong>养专用副号（推荐）</strong>：副号在浏览器正常用几星期攒信誉 → 能下 m4a 后按无痕流程导出 → 从此不在浏览器用它。既有 m4a 又稳定，且封了不心疼（不连累主账号的 Gmail/Drive/Photos）；</li>
+              <li><strong>自动化扫码登录</strong>：容器内 Playwright 持久化浏览器 profile + Google App 扫码登录一次 + 每日定时任务自动导出最新 Cookie。一劳永逸，代价是镜像增大 ~400MB、Google 对 headless 登录偶尔弹验证码；</li>
+              <li><strong>现状维持</strong>：主账号 Cookie + 失效重导（每次约 3 分钟），靠熔断器兜底。</li>
+            </ol>
+            <p><strong>封号风险结论</strong>：个人低量使用（每周几百首、2 秒请求间隔）概率极低。YouTube 的实际处理梯度为：Cookie 轮换 → 403/验证码 → 登录挑战 → 临时限制 → 永久封号（极罕见，主要针对大规模爬取 / piracy 服务）。主要风险变量是<strong>有没有登录态 + 用量</strong>，非住宅 IP 只是叠加项——带 Cookie 的低量使用，风险比匿名请求低得多。</p>
+          </section>
+
+          <section>
+            <h2><span class="post-h-idx">10</span>附：验证命令备忘</h2>
+            <pre><code># 真下载验证（必须去掉 --no-download）
+python -m yt_dlp --cookies /app/data/yt_cookies.txt \
+  -f "bestaudio[ext=m4a]/bestaudio" --no-playlist \
+  -o "/tmp/test.%(ext)s" "https://www.youtube.com/watch?v=VIDEO_ID"
+
+# 查看可用格式（判断有无纯音频流）
+python -m yt_dlp --cookies /app/data/yt_cookies.txt --list-formats "URL"
+
+# 检查 Cookie 文件是否含登录凭证
+awk 'NR&gt;2 &amp;&amp; NF&gt;=6 {print $6}' /app/data/yt_cookies.txt | sort -u
+# 应包含 SID / HSID / SSID / APISID / SAPISID / LOGIN_INFO
+
+# 查出口 IP
+curl -s ifconfig.me</code></pre>
+          </section>
+
+          <footer class="post-footer"><p>项目：<a href="https://github.com/squarelimber/netease-navidrome-sync" target="_blank" rel="noreferrer">squarelimber/netease-navidrome-sync</a> · 参考：yt-dlp Wiki（Exporting YouTube cookies / PO Token Guide / FAQ）</p><a href="#/home">← 返回文章列表</a></footer>
+        </article>
+      </div>
+
+      <div class="view" id="view-guestbook" hidden>
+        <section class="guestbook-page">
+          <aside class="gb-intro">
+            <a class="post-back" href="#/home">← 返回首页</a>
+            <p class="eyebrow"><span class="onair-dot"></span>GUESTBOOK · 留言板</p>
+            <h1>来坐坐，<br />留个言吧。</h1>
+            <p class="gb-intro-copy">每条留言都会看。欢迎聊音乐、聊技术，或者只是打个招呼。</p>
+            <p class="gb-intro-hint">名字可以留，也可以匿名。最多 500 字，新留言显示在最上面。</p>
+          </aside>
+          <div class="gb-main">
+            <div class="guestbook-list-head"><span>留言 · <span id="guestbook-total">0</span></span><span class="guestbook-time-note">新留言在最上面</span></div>
+            <form class="guestbook-form" id="guestbook-form" novalidate>
+              <div class="guestbook-fields">
+                <label class="field">
+                  <span class="field-label">昵称（可不填，默认“匿名”）</span>
+                  <input type="text" id="guestbook-name" name="name" maxlength="30" placeholder="怎么称呼你？" autocomplete="nickname" />
+                </label>
+                <label class="field">
+                  <span class="field-label">留言 <span id="guestbook-count">0 / 500</span></span>
+                  <textarea id="guestbook-message" name="message" maxlength="500" rows="4" placeholder="想说的话写在这里（1–500 字）" required></textarea>
+                </label>
+              </div>
+              <input type="text" id="guestbook-website" name="website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" placeholder="留空" />
+              <div class="guestbook-actions">
+                <p class="guestbook-status" id="guestbook-status" role="status" aria-live="polite"></p>
+                <button class="primary-button" id="guestbook-submit" type="submit">写下留言 <span>↗</span></button>
+              </div>
+            </form>
+
+            <div class="guestbook-list" id="guestbook-list">
+              <div class="guestbook-empty" id="guestbook-empty">
+                <span class="guestbook-empty-mark">＋</span>
+                <p>还没有留言，来写第一条吧。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <p>© 2026 CHOCOCAKE.TOP · MADE SLOWLY</p>
+      <a href="#top">回到顶部 ↑</a>
+    </footer>
+
+    <script src="music.config.js" defer></script>
+    <script src="router.js" defer></script>
+    <script src="strengths.js" defer></script>
+    <script src="emotion.js" defer></script>
+    <script src="bigfive.js" defer></script>
+    <script src="guestbook.js" defer></script>
+    <script src="site.js" defer></script>
+  </body>
+</html>

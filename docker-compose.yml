@@ -1,0 +1,36 @@
+services:
+  blog:
+    image: caddy:2-alpine
+    container_name: personal-blog
+    restart: unless-stopped
+    ports:
+      - "180:80"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      NAVIDROME_UPSTREAM: ${NAVIDROME_UPSTREAM:-navidrome:4533}
+      GUESTBOOK_UPSTREAM: guestbook:3999
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./:/usr/share/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - guestbook
+
+  guestbook:
+    image: node:20-alpine
+    container_name: personal-blog-guestbook
+    restart: unless-stopped
+    command: node /app/server/guestbook.js
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./server:/app/server:ro
+      - guestbook_data:/data
+    expose:
+      - "3999"
+
+volumes:
+  caddy_data:
+  caddy_config:
+  guestbook_data:

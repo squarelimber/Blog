@@ -1,5 +1,12 @@
-_site
-.sass-cache
-.jekyll-cache
-.jekyll-metadata
-vendor
+# 凭据与本地配置（不要提交）
+music.config.js
+.env
+
+# 依赖
+node_modules/
+
+# 本地构建/临时产物
+asset/
+
+# 留言板运行时数据（容器内由 guestbook_data 卷持久化）
+server/data/

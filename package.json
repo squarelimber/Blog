@@ -1,0 +1,12 @@
+{
+  "name": "chococake-blog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ChocoCake 个人博客（SPA 静态站 + 盖洛普式测评 + 音乐播放器）",
+  "scripts": {
+    "test": "node tests/test-site.js && node tests/test-strengths.js && node tests/test-emotion.js && node tests/test-bigfive.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}
