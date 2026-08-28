@@ -183,41 +183,155 @@
           <a class="post-back" href="#/home">← 返回首页</a>
           <p class="eyebrow"><span class="onair-dot"></span>SELECTED ARCHIVE · 2018—2020</p>
           <h1>旧的好奇心，<br />仍然值得保存。</h1>
-          <p>这些项目来自旧博客。保留原始图表与经历，并以更轻松的方式重新整理。</p>
+          <p>这些文章来自旧博客。保留原始图表、代码与英文原文，并以更轻松的方式重新整理。</p>
           <div class="archive-index" aria-hidden="true">
-            <a href="#/projects/education">01 · 教育与大选</a>
+            <a href="#/projects/firstpost">01 · 建博第一帖</a>
             <a href="#/projects/election">02 · 2016 大选分析</a>
-            <a href="#/projects/pc-build">03 · 第一台 DIY 电脑</a>
+            <a href="#/projects/autochess">03 · Dota 2 自走棋</a>
+            <a href="#/projects/laptop">04 · 最轻笔记本</a>
+            <a href="#/projects/education">05 · 教育与大选</a>
+            <a href="#/projects/pc-build">06 · 第一台 DIY 电脑</a>
           </div>
         </section>
 
-        <article class="archive-entry" id="education">
-          <div class="section-label"><span class="section-index">01</span>DATA PROJECT · 2020</div>
+        <article class="archive-entry" id="firstpost">
+          <div class="section-label"><span class="section-index">01</span>FIRST POST · 2020.02</div>
           <div class="archive-entry-body">
-            <h2>教育如何影响美国大选？</h2>
-            <p class="lead">基于美国国家选举研究（ANES）长期调查数据，观察教育程度、地区、党派与投票意愿在历届总统选举中的变化。</p>
-            <div class="gallery two"><img src="assets/archive/education-time.png" alt="不同教育程度的受访者变化图" /><img src="assets/archive/education-vote.png" alt="教育程度与投票倾向图" /></div>
-            <p>这个项目先检查样本构成与缺失值可能带来的偏差，再将教育水平与投票选择、地区、党派认同和参选意愿放在一起比较。它更像一次探索性分析：教育并不是单独决定选举结果的变量，但它与人口结构和政治取向之间存在值得进一步研究的关联。</p>
-            <details><summary>查看原项目图表</summary><div class="gallery three"><img src="assets/archive/education-respondents.png" alt="受访者图表" /><img src="assets/archive/education-region.png" alt="地区图表" /><img src="assets/archive/education-party.png" alt="党派图表" /><img src="assets/archive/education-turnout.png" alt="投票率图表" /><img src="assets/archive/education-spending.png" alt="政府支出图表" /><img src="assets/archive/education-care.png" alt="选举关注度图表" /></div></details>
+            <h2>I'm starting to build a blog!</h2>
+            <p class="lead">I've never thought I would have such huge amount of interests to start a blog, but here I am. It is apparently a low reward, high cost job to do, and kept me away from doing so since the day I was born.</p>
+            <p>I also tried to building the website page by using wordpress, but it turns out using that is not efficient and even required money to do so if you really want to get things down beautifully. The previous website page is <a href="http://mubaiblog.epizy.com/" target="_blank" rel="noopener">here</a>. As you may notice, its server requires a lot of time to respond because I'm using totally free domain and hosting. While now I've found the github page to be so easy to use and it's totally free, so I'll simply put all my related work and post here from now on.</p>
+            <p>I'd like to share some of the reasons I believe that keep me want to have a blog like this.</p>
+            <h3>Writing Skills</h3>
+            <p>As a Chinese student, it is not that easy to convey all of my thought into English efficiently by writing. If I want some place to enhance my writing skills, a blog would be the best one as it only serve a purpose for interests instead of some previous exams wrinting taught by teachers. To me it's more enjoyable to do and it have no hint during the writing process unlike writing something in word.</p>
+            <p>Also, this blog serves a purpose to communicate with other people who may notice me. And if they are interested in something I've posted, the way I'm conveying my ideas become really important. Have I made a clear statement to them? That's a question I'll keep in mind if I'm continuing posting.</p>
+            <h3>Building a Curriculum</h3>
+            <p>This is also a place to share my knowledge and experiences. I'm probably going to post all my related work to this website and to share my process of learning during through my life. If there is a chance that future recruiters somehow find this place, it probably will create a better accurate image of who I am and what I've done.</p>
+            <h3>Recorded My Thoughts</h3>
+            <p>Whenever I have a new idea or understand a new concept, I need someplace or someone to talk to in order to get the feedback. Well, because finding someone who are willing to talk with you is more difficult, then starting to write a blog seems to be a good way to solve this question. And it can't disappear probably for a long time so that I can come back and check what I've done in the previous year. Don't have to worry about losing memories, huh?</p>
+            <p>Wish that this is a good start, and looking forward to train myself more and enhancing my skills more in the future. <strong>Good luck!</strong></p>
           </div>
         </article>
 
         <article class="archive-entry" id="election">
-          <div class="section-label"><span class="section-index">02</span>DATA PROJECT · 2018</div>
+          <div class="section-label"><span class="section-index">02</span>DATA PROJECT · 2018.06</div>
           <div class="archive-entry-body">
-            <h2>2016 美国大选数据分析</h2>
-            <p class="lead">一次围绕选民行为和预测模型的课程项目：从数据清理、可视化，到降维与分类模型比较。</p>
+            <h2>US 2016 Election Analysis</h2>
+            <p class="lead">一次围绕选民行为和预测模型的课程项目：从数据清理、可视化，到降维与分类模型比较。原文以英文保留。</p>
+            <h3>Background Discussion</h3>
+            <p><strong>What makes predicting voter behavior (and thus election forecasting) a hard problem?</strong></p>
+            <p>Many reasons may lead to the difficulty of predicting the voter behavior and election forecasting. The first one may be the number of voters for the 2016's polls. While we expect that the equal number of Democrats and Republicians, it turned out that the Republican have much more voters than Democratic voters. Secondly, voters may change their decision. Several causes are whether or not the voter is a minority, their income earned, and the gender of those voters. We should analyze all those factors that may have influence on individual's vote. What's more, it turns out that many voters would change their vote in the week that leads up to voting according to previous elections. Last but not least, unpredictable future events that will happen. The society may change their attitude due to the news they've found on the TV or website, which is not predcitable.</p>
+            <p><strong>Although Nate Silver predicted that Clinton would win 2016, he gave Trump higher odds than most. What is unique about Nate Silver's methodology?</strong></p>
+            <p>Compared to the usual approach which will take the maximum probabilty as the outcome, Nate Silver's approach takes a full range of possibilities instead of just taking one maximum. For example, he calculated the possibilites of different dates of support and after calculation, he utilized the whole set of possibilities to model the shift in the polling numbers and thus get the desire result. He also looked at both the nation-level and test level votes. The whole idea of his approach is based on the Bayes' Theorem.</p>
+            <p><strong>Discuss why analysts believe predictions were less accurate in 2016. Can anything be done to make future predictions better?</strong></p>
+            <p>In the 2016, as we mentioned in the first question, the media plays a huge role for deciding which side of voters will be, the media overstated Clinton's lead, especially in the Costal state. The news will lead to many voters choose Clintion, and feel uncomfortable with Trump. It is the same situation for the prediction of voting. So if we want to make the future prediction more precise, we might want to find out the potential news in the polictician. People should able to balance with the media's instigate and their own thought. The challenges are clear because as people growing, their experience and knowledge is also growing, so next time maybe they will stick with their choice all the time instead of changing their decision last second. We think that journalists' action may also lead to some violations to the model that we are trying to predict. It could cause some people to change their mind once again.</p>
+            <h3>Data Wrangling</h3>
+            <p>Remove summary rows in the election.raw data.</p>
+            <pre class="code"><code>knitr::kable(election.raw %>% head) #take a look at the first cases
+election = election.raw %>%
+  filter(as.character(fips) != as.character(state) &amp; fips !="US")</code></pre>
+            <p>Finding the county level's winner and state level's winner</p>
+            <pre class="code"><code>county_winner = election %>%
+  group_by(fips) %>%
+  mutate_at(vars(votes),funs(total=sum)) %>%
+  mutate(pct = votes/total) %>%
+  top_n(.,1,wt=pct)
+state_winner = election %>%
+  mutate(county=NULL, fips=NULL) %>%
+  group_by(state) %>%
+  mutate_at(vars(votes),funs(VotesInState=sum))%>%
+  group_by(state,candidate) %>%
+  mutate_at(vars(votes),funs(sum(votes)))%>%
+  mutate(pct=votes/VotesInState)%>%
+  group_by(state) %>%
+  unique(.) %>%
+  top_n(.,1,pct)</code></pre>
+            <h3>Visualization</h3>
+            <p>The following will show the map that visualizes the poverty level of each county, where the darker color of each group shows more federal poverty (above average) while the lighter color of each group represents less federal pvoerty(below average) in that region. For Trump we use the orange and blue for Hillary. As the result, we can see that Hillary has fewer ligiher color county with average lower rate of poverty compared to Trump.</p>
             <div class="gallery two"><img src="assets/archive/election-poverty.png" alt="贫困程度可视化" /><img src="assets/archive/election-roc.png" alt="模型 ROC 曲线" /></div>
-            <p>项目尝试理解选民特征与投票选择之间的关系，并对决策树、逻辑回归和 LASSO 等方法进行比较。比起给出一个“正确答案”，它留下的是当时学习数据清理、特征选择、模型评估时的思考路径。</p>
-            <details><summary>查看模型与可视化</summary><div class="gallery three"><img src="assets/archive/election-pc.png" alt="主成分分析图" /><img src="assets/archive/election-tree-unpruned.png" alt="未剪枝决策树" /><img src="assets/archive/election-tree-pruned.png" alt="剪枝决策树" /><img src="assets/archive/election-logistic.png" alt="逻辑回归图" /><img src="assets/archive/election-lasso.png" alt="LASSO 图" /></div></details>
+            <h3>Dimension Reduction</h3>
+            <p>Using PCA for both county and sub-county data, both recentering and rescaling the dataset because the units is not the same for the dataset. Below is the plot that shows how many PCs explained 90% of the variance.</p>
+            <div class="gallery one"><img src="assets/archive/election-pc.png" alt="主成分分析图" /></div>
+            <h3>Classification</h3>
+            <p class="subhead">Decision Tree</p>
+            <p>Pruning the tree to minimize the misclassfication error and prevent overfitting. As we can see above, the nodes reduced from 12 to 9.</p>
+            <div class="gallery two"><img src="assets/archive/election-tree-unpruned.png" alt="未剪枝决策树" /><img src="assets/archive/election-tree-pruned.png" alt="剪枝决策树" /></div>
+            <p class="subhead">Logistic Regression &amp; LASSO</p>
+            <div class="gallery two"><img src="assets/archive/election-logistic.png" alt="逻辑回归图" /><img src="assets/archive/election-lasso.png" alt="LASSO 图" /></div>
+            <p class="subhead">ROC &amp; Comparison</p>
+            <table class="cmp-table"><thead><tr><th>Method</th><th>train error</th><th>test error</th></tr></thead><tbody><tr><td>Decision Tree</td><td>0.06270358</td><td>0.07003257</td></tr><tr><td>Logistic Regression</td><td>0.06921824</td><td>0.06514658</td></tr><tr><td>LASSO</td><td>0.06758958</td><td>0.06677524</td></tr><tr><td>KNN</td><td>0.1172638</td><td>0.1156352</td></tr></tbody></table>
+            <h3>Conclusion and Future Thoughts</h3>
+            <p>This project shows that with so much difficuties to predict the election outcomes, we need to determine the most influential factors in order to form the most accurate predictions. We can see the raw data has some discrepancies like counties were split into 2 subcounties, some cities were classified as counties, and a few counties had missing data for the name variable. These kind of discrepancies make our job much more difficult to identify the voting outcomes for them.</p>
+            <p>We are declaring that we want to collecting addional data from past votings like the 2012 election to make the prediction more precise and analyze the data more clearly. We can figure out how many counties swithched their opinions from Democrates to Republicans for example. Also, when we get the data we can contrast the results from different times and locations to get more informations and try to simulate what will happen next.</p>
+            <p>We can see that the knn misclassification error is not low compared to the other methods we've used previously. Compared to the logistic regression and tree, we can see that logistic regression has the lowest error rate, which indicates that decision boundary for the candidates is probably on the linear side. Since KNN is non-parametric approach and with a linear boundry, we expect this kind of result from KNN classification. However, if we consider the difference between the two methods, it is not that significant, so we may still want to use decision tree because of its interpretability and visualization ability.</p>
+            <p><em>This simply shows outlines of the project, for more details please check this <a href="https://github.com/Mubai-Liu/US-2016-Election" target="_blank" rel="noopener">github repository</a>.</em></p>
+          </div>
+        </article>
+
+        <article class="archive-entry" id="autochess">
+          <div class="section-label"><span class="section-index">03</span>GAME VIDEO · 2020.02</div>
+          <div class="archive-entry-body">
+            <h2>Auto Chess in Dota 2</h2>
+            <p class="lead">This is a video uploaded by myself that playing Auto Chess a year ago. It is a really fun game to play and require some unique strategies in order to win against 7 other players. Enjoy the video.</p>
+            <div class="embed-box"><iframe src="//player.bilibili.com/player.html?aid=43181959&amp;cid=75707283&amp;page=1" scrolling="no" border="0" frameborder="0" allowfullscreen="true"></iframe></div>
+          </div>
+        </article>
+
+        <article class="archive-entry" id="laptop">
+          <div class="section-label"><span class="section-index">04</span>VIDEO NOTE · 2020.02</div>
+          <div class="archive-entry-body">
+            <h2>LG Gram Youtube Video</h2>
+            <p class="lead">Just one example post about a Youtuber Dave Lee's video.</p>
+            <div class="embed-box"><iframe src="https://www.youtube.com/embed/v5PEXWv--G8" frameborder="0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+          </div>
+        </article>
+
+        <article class="archive-entry" id="education">
+          <div class="section-label"><span class="section-index">05</span>DATA PROJECT · 2020.09</div>
+          <div class="archive-entry-body">
+            <h2>How Does Evolving Education Play a Part in the Election?</h2>
+            <p class="lead">基于美国国家选举研究（ANES）长期调查数据，观察教育程度、地区、党派与投票意愿在历届总统选举中的变化。原文以英文保留。</p>
+            <h3>Background &amp; Introduction</h3>
+            <p>The election in America has been through almost a century, over such a long period, things changed dramatically. Take education for example, back in the year of 1948, there's not much people who had a college degree and the system of education was not even comparable to today's system. To partially prove my point of having a huge difference in education over such a long period, here is what I've found using the survey data.</p>
+            <div class="gallery two"><img src="assets/archive/education-time.png" alt="不同教育程度的受访者变化图" /><img src="assets/archive/education-vote.png" alt="教育程度与投票倾向图" /></div>
+            <p>Here we can see that the Red curve increased a lot since the year of 1952 whereas the blue curve went down, which at least represents that the survey's targets are having more people with advanced degrees. Of course, the sample won't represent the population, so the shaded area is the potential outcome within a 95% interval.</p>
+            <p>To further introduce the dataset, we are using the American National Election Studies (ANES)'s the dataset. ANES are surveys of voters in the U.S. on the national scale. For each presidential election since 1948, ANES collects responses from respondents both before and after the election. The goal of ANES is to understand political behaviors using systematic surveys. ANES's data and results have been routinely used by news outlets, election campaigns, and political researchers.</p>
+            <p>The Time Series Cumulative Data of ANES include answers, from respondents from different years, on selected questions that have been asked in three or more ANES' Time Series studies. A tremendous amount of effort has been put into data consolidation as variables are often named differently in different years.</p>
+            <p>This kind of change of time could influences people so much that even the voting behavior may shift from one party to the other as we are going to discuss in this analysis blog. For the purpose of discussion, we are mainly focusing on the <strong>White Americans</strong> and the two main parties in America: <strong>Democrats and Republicans</strong>. We may answer a few questions listed below to make the purpose more clear:</p>
+            <p><strong>1. Is there a change in how White American's high educated/low educated people vote for the party?</strong><br /><strong>2. If so, what are the potential factors of such a phenomenon?</strong></p>
+            <h3>Potential Bias</h3>
+            <p>Although ANES is a reliable and credible resource of data, the potential bias inevitably exists. The first is caused by the limitation of the sample size.</p>
+            <div class="gallery two"><img src="assets/archive/education-respondents.png" alt="受访者样本量图" /><img src="assets/archive/education-na.png" alt="变量 NA 缺失值图" /></div>
+            <p>Due to some reasons with either technical or human resources issues, each voting year has a various amount of surveyed data from the lowest 662 to the highest 5914, which would cause some boost of total invested people like what happens in 2012. Therefore, we mainly use the proportion as an interest of field to discuss in this blog to eliminate the potential bias.</p>
+            <p>Another downside of the survey data is that some variables are asked nearly all the years and some are asked only a few years. This causes that each variable has at least some proportion of NA values. We can see it through the following figure by noticing how much <em>NA</em> values exist. Therefore, when handling the data, we must avoid directly using the ones with NA values, or otherwise, it would be problematic for the visualization.</p>
+            <p>Before we touch on the actual data, let us think for a second, what variables could be useful when we are doing an analysis with education and the election? I'll list all the variables that going to be discussed below, and I know there could be far more factors beyond: Year, Education Level, Race, Turnout, Vote, Region, Government Spending, Care About Who Would Win.</p>
+            <h3>Education Break Down</h3>
+            <p>From the bar graph, we can conclude that there's a reverse trending happening from the year of 2000. The 8 grades or less group tend to vote more for the Republicans whereas the advanced degree group tends to vote more for the Democrats. Historically speaking, we can definitely see more relatively low educated people willing to vote for Democrats and those who have a diploma of a college degree would rather vote Republican. So as far as the survey's data represents, we can conclude that the first question we mentioned before is definitely a <strong>Yes, there indeed has a change</strong>.</p>
+            <p>Now, let's focus more on the second question, which is what may cause such a trend.</p>
+            <h3>Would Region be the Explanation?</h3>
+            <p>As we all know, geographic influences are huge for politics in America. Each state has their own preferences when considering which political side they'll be. Maybe a citizen who grows up in a more advanced city or more educational resources would change how they vote? Let us examine the below graphs to see the answer.</p>
+            <div class="gallery two"><img src="assets/archive/education-region.png" alt="地区教育程度图" /><img src="assets/archive/education-party.png" alt="党派投票倾向图" /></div>
+            <p>From this graph, although each relative region has a growth of education level, the obvious huge growth is from Northeast and Southeast, which makes a lot of sense as the famous ivy league school is mostly located in the Northeast and the Universities in California are also with high reputations. The much better resources seem to lead to more growth in the number of highly educated people. But does the geological differences really cause the shift of voting behaviors? Let's take a more deep down look inside.</p>
+            <p>From the above graphs, there are clearly not too many differences over time compared to the figure where we answer the first question. We can see the relative voting preferences are all around 0.5 and even though Northeast and Southeast have a greater chance of education, there can't conclude anything about their behavior is caused by that specifically. Therefore, the region may not be such a crucial factor in the influences.</p>
+            <h3>Could it be more people not willing to vote?</h3>
+            <p>When we talk about the election, there's at least some degree of people who will not vote. Although the above graphics can't tell the reason for the turnout rate has changed over time, we now understand that each group of educated people may have a different voting behavior. The lower the degree, the higher chance of not voting.</p>
+            <h3>What about how much spending the government willing to pay?</h3>
+            <p>This might explain the reason that causes the differences in voting behaviors happening nowadays. The higher level of education, the more likely they want to get more support like welfare from the government. But it won't explain the low level's attitudes' shift as they don't much even care about how much money the government spends. Since the Democrats party now provides much more attention to the tuition and support of universities, these relatively higher educated people would rather support Democrats instead of Republicans.</p>
+            <h3>Do different educated level people really care who would win?</h3>
+            <p>Now for the final variable that we're going to illustrate, we check whether or not the voting is pointless after all. Because that proportion of change may happen simply cause they don't even care which parties win, especially for the low educated ones. All the graphs above have a similar shape which tells that people indeed start to care more about the election of who's gonna win, which kinds of explaining why for the group of 8 grades or lower people may start to thinking differently compared to a half-century before. But the rate of don't care is still very high compared to the advanced degree group.</p>
+            <div class="gallery three"><img src="assets/archive/education-turnout.png" alt="投票率图表" /><img src="assets/archive/education-spending.png" alt="政府支出图表" /><img src="assets/archive/education-care.png" alt="选举关注度图表" /></div>
+            <h3>Conclusion</h3>
+            <p>In conclusion, for the first question we've listed, the answer is a convincingly yes because of the proportion shifting as time goes on. But for the second question, due to the limitation of time and length of the blog, we simply can't list all the factors (like income, etc.) to discuss and draw the graph with it, even though it is highly possible to be one of the reason. However, we managed to draw a few conclusions like the geological difference may not be the reason, and the concerns about who would win and how much of the government willing to pay for supporting education may be the answer to the second question.</p>
+            <h3>Reflection</h3>
+            <p>Like I've mentioned above, the more variables we use for analysis the more accurate our result will be to explain these differences in voting behavior. Note that attributes like age, gender, the occupation did not seem to have any impact on our result so I choose to ignore for a second. But without even try to check the hypothesis is dangerous. I understand that there is far more space to discover such as the more quantitative analysis beyond simply drawing graphs, but for now, we're just settling down on the Exploratory part and if we have time we'll do more like a prediction or inference on this dataset. This would be such an interesting topic with the upcoming 2020's election.</p>
+            <p><em>Please check this repo to see more details <a href="https://github.com/Mubai-Liu/Fall2020-Project1-Mubai-Liu" target="_blank" rel="noopener">github repository</a>.</em></p>
           </div>
         </article>
 
         <article class="archive-entry" id="pc-build">
-          <div class="section-label"><span class="section-index">03</span>PERSONAL NOTE · 2020</div>
+          <div class="section-label"><span class="section-index">06</span>PERSONAL NOTE · 2020.11</div>
           <div class="archive-entry-body">
-            <h2>我的第一台 DIY 电脑</h2>
-            <div class="pc-story"><img src="assets/archive/first-pc.jpg" alt="第一次自己组装的电脑" /><div><p class="lead">一直想完整地组装一台自己的电脑。预算、空间和时间让我迟迟没有开始，但最终还是完成了这次装机。</p><p>第一次点亮时显示器没有信号，我一度以为是 CPU 或主板出了问题。后来才发现：AMD CPU 没有核显，而 HDMI 线接在了主板接口上，而不是显卡上。一个很基础、却让我印象很深的排错瞬间。</p><p>现在回看，它记录的不只是硬件，也是“从想做，到真的做完”的开始。</p></div></div>
+            <h2>My First PC Build!</h2>
+            <div class="pc-story"><img src="assets/archive/first-pc.jpg" alt="第一次自己组装的电脑" /><div><p class="lead">A long time ago, I dreamed to build a PC completely by myself. The eager of wanting a high performance PC is just my motivation and keep me thinking about that. Nevertheless, I am not able to do so for such a long time due to the limitation of space and time. And of course, my wallet.</p><p>Therefore, I came with this budget build for now and it did work! The hardware at first seems having some trouble of outputing signals to the monitor, and I thought it might be some malfunction of CPU or Mobo. Well, it turns out that the problem is that AMD cpu lacks of integrated graphic cards and my HDMI cable is connected to the motherboard io not the graphic cards.</p><p>I's so excited when I figure out this problem by searching through the web and try if it works for me cause I really start to thinking return those hardwares back.</p></div></div>
           </div>
         </article>
       </div>
