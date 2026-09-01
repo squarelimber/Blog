@@ -12,7 +12,7 @@ docker compose up -d
 
 ## 部署
 
-1. 复制 `.env.example` 为 `.env`；默认域名已是 `chococake.top`，再确认 Navidrome 地址。
+1. 复制 `.env.example` 为 `.env`；请将默认域名 `chococake.top` 更换为实际个人域名，再确认 Navidrome 地址。
 2. 确保域名的 A/AAAA 记录指向服务器，并开放 80、443 端口。
 3. 执行 `docker compose up -d`。Caddy 会自动配置 HTTPS。
 
