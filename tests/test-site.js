@@ -99,8 +99,8 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     w.__router.show('projects');
     check('projects view visible', !doc.querySelector('#view-projects').hidden);
     check('home hidden after nav', doc.querySelector('#view-home').hidden);
-    check('decrail label PROJECTS', doc.querySelector('.site-decrail span').textContent === 'PROJECTS · ARCHIVE');
-    check('title updated', doc.title.indexOf('项目归档') !== -1);
+    check('decrail label ARCHIVE', doc.querySelector('.site-decrail span').textContent === 'ARCHIVE');
+    check('title updated', doc.title.indexOf('归档') !== -1);
     check('player element persists across views', doc.querySelector('#site-player') === playerEl);
     check('audio src unchanged across views', doc.querySelector('#player-audio').src === audioEl.src);
 
@@ -156,7 +156,7 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     w.location.hash = '#/projects';
     w.dispatchEvent(new w.Event('hashchange'));
     check('hashchange -> projects visible', !doc.querySelector('#view-projects').hidden);
-    check('hashchange -> decrail PROJECTS', doc.querySelector('.site-decrail span').textContent === 'PROJECTS · ARCHIVE');
+    check('hashchange -> decrail ARCHIVE', doc.querySelector('.site-decrail span').textContent === 'ARCHIVE');
 
     w.close && w.close();
   }

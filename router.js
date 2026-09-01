@@ -2,7 +2,7 @@
   'use strict';
   const ROUTES = {
     home: { view: 'view-home', title: 'ChocoCake · 个人角落', desc: 'ChocoCake 的个人角落，记录音乐、技术与日常。', rail: '' },
-    projects: { view: 'view-projects', title: '项目归档 · ChocoCake', desc: 'ChocoCake 的旧项目归档。', rail: 'PROJECTS · ARCHIVE' },
+    projects: { view: 'view-projects', title: '归档 · ChocoCake', desc: 'ChocoCake 的旧项目与文章归档。', rail: 'ARCHIVE' },
     tests: { view: 'view-tests', title: '自我测评 · ChocoCake', desc: '优势测评、情感依恋测试与大五人格测试。', rail: 'ASSESSMENTS' },
     strengths: { view: 'view-strengths', title: '个人优势画像 · ChocoCake', desc: 'ChocoCake 的个人优势画像测评。', rail: 'STRENGTH PROFILE' },
     emotion: { view: 'view-emotion', title: '情感依恋测试 · ChocoCake', desc: '基于成人依恋理论的依恋类型测试。', rail: 'ATTACHMENT TEST' },

@@ -234,6 +234,7 @@ h2 { font-size: 34px; line-height: 1.4; letter-spacing: -0.01em; margin-bottom: 
     0 30px 60px rgba(0, 0, 0, 0.6);
   animation: spin 9s linear infinite;
 }
+.vinyl-disc.paused { animation-play-state: paused; }
 .vinyl-label {
   position: absolute;
   inset: 0;
@@ -255,6 +256,8 @@ h2 { font-size: 34px; line-height: 1.4; letter-spacing: -0.01em; margin-bottom: 
   color: #241505;
   text-align: center;
 }
+.vinyl-label.cover { background-size: cover; background-position: center; }
+.vinyl-label.cover span { visibility: hidden; }
 .vinyl-label::after {
   content: "";
   position: absolute;
@@ -288,6 +291,9 @@ h2 { font-size: 34px; line-height: 1.4; letter-spacing: -0.01em; margin-bottom: 
   transform: scaleY(0.22);
   transform-origin: bottom;
   transition: background 0.3s;
+}
+.equalizer.live i {
+  background: var(--amber);
   animation: eq 0.9s ease-in-out infinite alternate;
 }
 .equalizer i:nth-child(1) { animation-duration: 0.7s; }

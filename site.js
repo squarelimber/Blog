@@ -182,6 +182,7 @@
         disc.classList.remove('cover');
       }
       audio.src = data.src || data.stream || '';
+      audio.dispatchEvent(new CustomEvent('trackchange'));
       if (opts && opts.play) {
         const pr = audio.play();
         if (pr && pr.then) pr.then(render).catch(render);
@@ -331,6 +332,46 @@
     window.setInterval(poll, POLL);
   }
 
+  /* ---------------- Hero vinyl sync ---------------- */
+  function mountHeroSync() {
+    const disc = document.getElementById('hero-disc');
+    const label = document.getElementById('hero-vinyl-label');
+    const lines = document.querySelectorAll('.readout-line');
+    const titleLine = lines && lines[1] ? lines[1] : null;
+    const eq = document.getElementById('hero-eq');
+    if (!disc && !titleLine) return;
+    function sync() {
+      const audio = document.getElementById('player-audio');
+      const pTitle = document.querySelector('.player-title');
+      const pArtist = document.querySelector('.player-artist');
+      const pDisc = document.getElementById('player-disc');
+      const playing = !!(audio && audio.src && !audio.paused && !audio.ended);
+      if (disc) disc.classList.toggle('paused', !playing);
+      if (eq) eq.classList.toggle('live', playing);
+      if (titleLine) titleLine.textContent = (pTitle && pTitle.textContent && pTitle.textContent !== '暂无播放')
+        ? (pArtist && pArtist.textContent ? pTitle.textContent + ' — ' + pArtist.textContent : pTitle.textContent)
+        : '— 等待第一首歌 —';
+      if (label) {
+        if (pDisc && pDisc.classList.contains('cover') && pDisc.style.backgroundImage) {
+          label.style.backgroundImage = pDisc.style.backgroundImage;
+          label.classList.add('cover');
+        } else {
+          label.style.backgroundImage = '';
+          label.classList.remove('cover');
+        }
+      }
+    }
+    const audio = document.getElementById('player-audio');
+    if (audio) {
+      audio.addEventListener('play', sync);
+      audio.addEventListener('pause', sync);
+      audio.addEventListener('ended', sync);
+      audio.addEventListener('trackchange', sync);
+    }
+    document.addEventListener('viewchange', sync);
+    sync();
+  }
+
   /* ---------------- Theme ---------------- */
   function mountTheme() {
     const KEY = 'cc-theme';
@@ -433,10 +474,11 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { mountTheme(); mountRails(); mountPlayer(); });
+    document.addEventListener('DOMContentLoaded', () => { mountTheme(); mountRails(); mountPlayer(); mountHeroSync(); });
   } else {
     mountTheme();
     mountRails();
     mountPlayer();
+    mountHeroSync();
   }
 })();
