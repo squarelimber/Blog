@@ -473,10 +473,24 @@
     window.__siteViz = { ensure, draw, stop };
   }
 
+  /* ---------------- Header clock ---------------- */
+  function mountClock() {
+    const el = document.getElementById('header-clock');
+    if (!el) return;
+    function tick() {
+      const now = new Date();
+      const text = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      if (el.textContent !== text) el.textContent = text;
+    }
+    tick();
+    window.setInterval(tick, 1000);
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { mountTheme(); mountRails(); mountPlayer(); mountHeroSync(); });
+    document.addEventListener('DOMContentLoaded', () => { mountTheme(); mountClock(); mountRails(); mountPlayer(); mountHeroSync(); });
   } else {
     mountTheme();
+    mountClock();
     mountRails();
     mountPlayer();
     mountHeroSync();

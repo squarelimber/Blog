@@ -1,15 +1,15 @@
 http://{$DOMAIN:localhost} {
-    root * /usr/share/caddy
-    file_server
+	root * /usr/share/caddy
+	file_server
 
-    @music path /music /music/*
-    handle @music {
-        uri strip_prefix /music
-        reverse_proxy {$NAVIDROME_UPSTREAM:navidrome:4533}
-    }
+	@music path /music /music/*
+	handle @music {
+		uri strip_prefix /music
+		reverse_proxy {$NAVIDROME_UPSTREAM:navidrome:4533}
+	}
 
-    @api path /api/messages /api/messages/* /api/health
-    handle @api {
-        reverse_proxy {$GUESTBOOK_UPSTREAM:guestbook:3999}
-    }
+	@api path /api/messages /api/messages/* /api/health
+	handle @api {
+		reverse_proxy {$GUESTBOOK_UPSTREAM:guestbook:3999}
+	}
 }

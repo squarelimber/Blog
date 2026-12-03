@@ -10,9 +10,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=20261103-6" />
   </head>
   <body>
+    <div class="welcome-screen" id="welcome-screen" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+      <div class="welcome-screen-inner">
+        <span class="welcome-word">welcome</span>
+        <h2 id="welcome-title">欢迎</h2>
+      </div>
+    </div>
     <header class="site-header">
       <a class="logo" href="#/home">CHOCOCAKE<span>.</span></a>
       <nav aria-label="主导航">
@@ -35,7 +41,7 @@
           <div class="hero-grid">
             <div class="hero-left">
               <p class="eyebrow"><span class="onair-dot"></span>CHOCOCAKE.TOP · EST. 2026 · 一间慢慢写的小站</p>
-              <h1 id="hero-title">A place to record<br />what I build, break & learn.</h1>
+              <h1 id="hero-title" tabindex="-1">A place to record<br />what I build, break & learn.</h1>
               <p class="hero-copy">嗨，我是 ChocoCake。这里主要放笔记——技术踩坑、数据项目、偶尔的日常。<br />音乐在右下角安静地放着，随时可以回来翻。</p>
               <a class="arrow-link" href="#notes">从第一篇开始读 <span>↓</span></a>
             </div>
@@ -1111,5 +1117,8 @@ curl -s ifconfig.me</code></pre>
     <script src="bigfive.js" defer></script>
     <script src="guestbook.js" defer></script>
     <script src="site.js" defer></script>
+    <script src="motion.js" defer></script>
+    <script src="article.js?v=20261103-3" defer></script>
+    <script src="welcome.js?v=20261103-4" defer></script>
   </body>
 </html>

@@ -81,6 +81,7 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     check('md5("abc")', w.__siteMd5('abc') === '900150983cd24fb0d6963f7d28e17f72');
     check('site-rail injected', !!doc.querySelector('.site-rail'));
     check('player injected', !!doc.querySelector('#site-player'));
+    check('header clock rendered', /^\d{2}:\d{2}$/.test(doc.querySelector('#header-clock').textContent));
     check('home: no decrail (rail empty)', !doc.querySelector('.site-decrail'));
     check('home view visible initially', !doc.querySelector('#view-home').hidden);
     check('other views hidden initially', doc.querySelector('#view-projects').hidden && doc.querySelector('#view-strengths').hidden && doc.querySelector('#view-post').hidden);

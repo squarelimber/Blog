@@ -8,7 +8,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN:-localhost}
       NAVIDROME_UPSTREAM: ${NAVIDROME_UPSTREAM:-navidrome:4533}
-      GUESTBOOK_UPSTREAM: guestbook:3999
+      GUESTBOOK_UPSTREAM: ${GUESTBOOK_UPSTREAM:-guestbook:3999}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./:/usr/share/caddy:ro
@@ -18,17 +18,17 @@ services:
       - guestbook
 
   guestbook:
-    image: node:20-alpine
+    image: node:22-alpine
     container_name: personal-blog-guestbook
     restart: unless-stopped
-    command: node /app/server/guestbook.js
+    working_dir: /app
+    command: node guestbook.js
     environment:
-      DATA_DIR: /data
+      PORT: "3999"
+      DATA_DIR: /app/data
     volumes:
-      - ./server:/app/server:ro
-      - guestbook_data:/data
-    expose:
-      - "3999"
+      - ./server:/app:ro
+      - ${GUESTBOOK_DATA_DIR:-guestbook_data}:/app/data
 
 volumes:
   caddy_data:
