@@ -195,7 +195,13 @@
     return out;
   }
 
-  /* ---------------- DSP: Downsample + YIN Pitch Detection ---------------- */
+  /* ---------------- DSP: Bandpass + Multi-Candidate YIN + Viterbi ---------------- */
+  const SOURCE_PROFILES = {
+    treble: { label: '高音乐器（弦乐 / 管乐）', hpHz: 165, lpHz: 2600, minFreq: 175, maxFreq: 2100, minNoteMs: 110 },
+    vocal:  { label: '人声 / 通用（清唱哼唱）', hpHz: 80,  lpHz: 2200, minFreq: 85,  maxFreq: 1400, minNoteMs: 115 },
+    mixed:  { label: '含轻伴奏片段（强滤波）', hpHz: 230, lpHz: 2400, minFreq: 235, maxFreq: 2100, minNoteMs: 120 }
+  };
+
   function downsample(samples, inRate, targetRate) {
     if (inRate <= targetRate) return { samples, sampleRate: inRate };
     const ratio = inRate / targetRate;
@@ -211,19 +217,64 @@
     return { samples: out, sampleRate: targetRate };
   }
 
-  function detectPitchYIN(frame, sampleRate, opts) {
+  function applyBiquad(samples, sr, type, fc) {
+    const clampedFc = Math.max(20, Math.min(sr * 0.45, fc));
+    const w0 = (2 * Math.PI * clampedFc) / sr;
+    const cos = Math.cos(w0);
+    const sin = Math.sin(w0);
+    const alpha = sin / (2 * Math.SQRT1_2); // Butterworth Q = 0.7071
+    let b0, b1, b2;
+    if (type === 'highpass') {
+      b0 = (1 + cos) / 2;
+      b1 = -(1 + cos);
+      b2 = (1 + cos) / 2;
+    } else {
+      b0 = (1 - cos) / 2;
+      b1 = 1 - cos;
+      b2 = (1 - cos) / 2;
+    }
+    const a0 = 1 + alpha;
+    const a1 = -2 * cos;
+    const a2 = 1 - alpha;
+    const nb0 = b0 / a0, nb1 = b1 / a0, nb2 = b2 / a0;
+    const na1 = a1 / a0, na2 = a2 / a0;
+
+    const out = new Float32Array(samples.length);
+    let z1 = 0, z2 = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const x = samples[i];
+      const y = nb0 * x + z1;
+      z1 = nb1 * x - na1 * y + z2;
+      z2 = nb2 * x - na2 * y;
+      out[i] = y;
+    }
+    return out;
+  }
+
+  function filterAudioForPitch(samples, sr, profile) {
+    // Remove DC offset first
+    let mean = 0;
+    for (let i = 0; i < samples.length; i++) mean += samples[i];
+    mean /= Math.max(1, samples.length);
+    const centered = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) centered[i] = samples[i] - mean;
+    const hp = applyBiquad(centered, sr, 'highpass', profile.hpHz);
+    return applyBiquad(hp, sr, 'lowpass', profile.lpHz);
+  }
+
+  function detectPitchCandidatesYIN(frame, sampleRate, opts) {
     opts = opts || {};
-    const minFreq = opts.minFreq || 80;    // E2 (covers male humming)
-    const maxFreq = opts.maxFreq || 2100;  // ~C7 (covers high treble register)
-    const threshold = opts.threshold || 0.18;
+    const minFreq = opts.minFreq || 85;
+    const maxFreq = opts.maxFreq || 2100;
+    const maxCmnd = opts.maxCmnd || 0.44;
     const half = Math.floor(frame.length / 2);
     const minLag = Math.max(2, Math.floor(sampleRate / maxFreq));
     const maxLag = Math.min(half - 1, Math.ceil(sampleRate / minFreq));
-    if (maxLag <= minLag) return null;
+    if (maxLag <= minLag) return [];
 
     // Difference function d(tau)
     const diff = new Float32Array(maxLag + 1);
-    for (let tau = minLag; tau <= maxLag; tau++) {
+    for (let tau = 1; tau <= maxLag; tau++) {
       let sum = 0;
       for (let i = 0; i < half; i++) {
         const d = frame[i] - frame[i + tau];
@@ -236,49 +287,161 @@
     const cmnd = new Float32Array(maxLag + 1);
     cmnd[0] = 1;
     let running = 0;
-    // Include lags 1..minLag-1 in running sum for accurate normalization
-    for (let tau = 1; tau < minLag; tau++) {
-      let sum = 0;
-      for (let i = 0; i < half; i++) {
-        const d = frame[i] - frame[i + tau];
-        sum += d * d;
-      }
-      running += sum;
-      cmnd[tau] = 1;
-    }
-    let globalMinTau = minLag;
-    let globalMinVal = Infinity;
-    for (let tau = minLag; tau <= maxLag; tau++) {
+    for (let tau = 1; tau <= maxLag; tau++) {
       running += diff[tau];
-      const val = running > 0 ? (diff[tau] * tau) / running : 1;
-      cmnd[tau] = val;
-      if (val < globalMinVal) { globalMinVal = val; globalMinTau = tau; }
-    }
-    let bestTau = -1;
-    for (let tau = minLag; tau <= maxLag; tau++) {
-      if (cmnd[tau] < threshold) {
-        while (tau + 1 <= maxLag && cmnd[tau + 1] < cmnd[tau]) tau++;
-        bestTau = tau;
-        break;
-      }
-    }
-    if (bestTau === -1) {
-      if (globalMinVal < threshold * 1.35) bestTau = globalMinTau;
-      else return null;
+      cmnd[tau] = running > 0 ? (diff[tau] * tau) / running : 1;
     }
 
-    // Parabolic interpolation around bestTau
-    let refined = bestTau;
-    if (bestTau > minLag && bestTau < maxLag) {
-      const s0 = cmnd[bestTau - 1];
-      const s1 = cmnd[bestTau];
-      const s2 = cmnd[bestTau + 1];
-      const denom = 2 * (2 * s1 - s2 - s0);
-      if (Math.abs(denom) > 1e-9) refined = bestTau + (s2 - s0) / denom;
+    // Gather all local minima below maxCmnd
+    const cands = [];
+    for (let tau = minLag; tau <= maxLag; tau++) {
+      const val = cmnd[tau];
+      if (val >= maxCmnd) continue;
+      const left = tau > minLag ? cmnd[tau - 1] : 1;
+      const right = tau < maxLag ? cmnd[tau + 1] : 1;
+      if (val <= left && val <= right) {
+        let refined = tau;
+        if (tau > minLag && tau < maxLag) {
+          const denom = 2 * (2 * val - right - left);
+          if (Math.abs(denom) > 1e-9) refined = tau + (right - left) / denom;
+        }
+        const freq = sampleRate / refined;
+        if (isFinite(freq) && freq >= minFreq && freq <= maxFreq) {
+          cands.push({ tau: refined, freq, midi: freqToMidiFloat(freq), cmnd: val, effCmnd: val });
+        }
+      }
     }
-    const freq = sampleRate / refined;
-    if (!isFinite(freq) || freq < minFreq || freq > maxFreq) return null;
-    return { freq, clarity: Math.max(0, 1 - cmnd[bestTau]) };
+
+    // Disambiguate octave harmonics (tau/2) vs sub-harmonics (2*tau, 3*tau):
+    //   Case 1 (true fundamental at c.tau, sub-harmonic ghost at c2.tau = m*c.tau):
+    //     c.cmnd is already clean (c2.cmnd is NOT dramatically deeper) -> penalize sub-harmonic c2!
+    //   Case 2 (strong 2nd/3rd harmonic at c.tau, true fundamental at c2.tau = m*c.tau):
+    //     c2.cmnd is dramatically deeper than c.cmnd -> penalize upper harmonic c!
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i];
+      for (let mult = 2; mult <= 3; mult++) {
+        const targetTau = c.tau * mult;
+        const tol = Math.max(2, targetTau * 0.045);
+        for (let j = i + 1; j < cands.length; j++) {
+          const c2 = cands[j];
+          if (Math.abs(c2.tau - targetTau) <= tol) {
+            if (c2.cmnd < c.cmnd * 0.65 && c.cmnd > 0.04 && c2.cmnd < 0.25) {
+              // c2 is true fundamental, c is 2nd/3rd harmonic
+              c.effCmnd = Math.min(1, c.effCmnd + 0.32);
+            } else if (c.cmnd <= c2.cmnd + 0.06) {
+              // c is already clean, c2 is a false sub-harmonic (octave/12th down ghost)
+              c2.effCmnd = Math.min(1, c2.effCmnd + 0.36);
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    cands.sort((a, b) => a.effCmnd - b.effCmnd);
+    return cands.slice(0, 5);
+  }
+
+  function detectPitchYIN(frame, sampleRate, opts) {
+    opts = opts || {};
+    const threshold = opts.threshold || 0.22;
+    const cands = detectPitchCandidatesYIN(frame, sampleRate, {
+      minFreq: opts.minFreq || 85,
+      maxFreq: opts.maxFreq || 2100,
+      maxCmnd: Math.max(0.42, threshold * 1.6)
+    });
+    if (!cands.length) return null;
+    // Prefer lowest-lag (highest fundamental) candidate among those passing threshold,
+    // AFTER harmonic suppression has already penalized 2nd/3rd harmonics.
+    const valid = cands.filter(c => c.effCmnd < threshold).sort((a, b) => a.tau - b.tau);
+    const pick = valid.length ? valid[0] : (cands[0].effCmnd < threshold * 1.35 ? cands[0] : null);
+    if (!pick) return null;
+    return { freq: pick.freq, clarity: Math.max(0, 1 - pick.cmnd) };
+  }
+
+  function viterbiPitchTrack(frameCandidates, rmsArr, rmsFloor) {
+    const T = frameCandidates.length;
+    if (!T) return [];
+    const dpCosts = new Array(T);
+    const backPtr = new Array(T);
+    const statesList = new Array(T);
+
+    for (let t = 0; t < T; t++) {
+      const states = [];
+      if (rmsArr[t] >= rmsFloor) {
+        frameCandidates[t].forEach(c => states.push({ midi: c.midi, effCmnd: c.effCmnd }));
+      }
+      states.push({ midi: null, effCmnd: 1 }); // unvoiced state is always last
+      statesList[t] = states;
+      dpCosts[t] = new Float64Array(states.length);
+      backPtr[t] = new Int32Array(states.length);
+
+      const loud = rmsArr[t] > rmsFloor * 1.6;
+      for (let s = 0; s < states.length; s++) {
+        const st = states[s];
+        const emit = st.midi === null
+          ? (loud ? 0.72 : 0.30)
+          : (st.effCmnd * 2.45);
+        if (t === 0) {
+          dpCosts[t][s] = emit;
+          backPtr[t][s] = -1;
+        } else {
+          const prevStates = statesList[t - 1];
+          const prevCosts = dpCosts[t - 1];
+          let bestCost = Infinity;
+          let bestPrev = 0;
+          for (let p = 0; p < prevStates.length; p++) {
+            const pst = prevStates[p];
+            let trans = 0;
+            if (pst.midi === null && st.midi === null) {
+              trans = 0;
+            } else if (pst.midi === null || st.midi === null) {
+              trans = 0.34; // discourage single-frame dropouts/blips
+            } else {
+              const diff = Math.abs(st.midi - pst.midi);
+              if (diff <= 1.2) trans = 0.03 * diff; // vibrato / stepwise
+              else if (Math.abs(diff - 12) < 1.35) trans = 1.65; // suppress octave jump
+              else if (Math.abs(diff - 19) < 1.35) trans = 1.30; // suppress 12th jump
+              else trans = 0.14 + 0.05 * Math.min(diff, 18);
+            }
+            const total = prevCosts[p] + trans + emit;
+            if (total < bestCost) { bestCost = total; bestPrev = p; }
+          }
+          dpCosts[t][s] = bestCost;
+          backPtr[t][s] = bestPrev;
+        }
+      }
+    }
+
+    // Backtrack optimal path
+    let curIdx = 0;
+    let minFinal = Infinity;
+    for (let s = 0; s < dpCosts[T - 1].length; s++) {
+      if (dpCosts[T - 1][s] < minFinal) { minFinal = dpCosts[T - 1][s]; curIdx = s; }
+    }
+    const out = new Array(T).fill(null);
+    for (let t = T - 1; t >= 0; t--) {
+      out[t] = statesList[t][curIdx].midi;
+      curIdx = backPtr[t][curIdx];
+      if (curIdx < 0) break;
+    }
+    return out;
+  }
+
+  function estimateTuningOffset(midiFrames) {
+    let sumSin = 0, sumCos = 0, count = 0;
+    for (let i = 0; i < midiFrames.length; i++) {
+      const m = midiFrames[i];
+      if (m === null) continue;
+      const angle = 2 * Math.PI * m;
+      sumSin += Math.sin(angle);
+      sumCos += Math.cos(angle);
+      count++;
+    }
+    if (count < 12) return 0;
+    const R = Math.hypot(sumSin, sumCos) / count;
+    if (R < 0.35) return 0; // inconsistent tuning -> don't bias
+    return Math.atan2(sumSin, sumCos) / (2 * Math.PI); // in [-0.5, 0.5) semitones
   }
 
   function medianOf(arr) {
@@ -291,25 +454,35 @@
     if (!rawNotes || rawNotes.length < 3) return 100;
     const scores = new Map();
     for (let bpm = 60; bpm <= 160; bpm += 2) scores.set(bpm, 0);
-    for (let i = 1; i < rawNotes.length; i++) {
-      const ioi = rawNotes[i].startSec - rawNotes[i - 1].startSec;
-      if (ioi < 0.12 || ioi > 2.0) continue;
+    // Score both inter-onset intervals and note durations
+    const intervals = [];
+    for (let i = 0; i < rawNotes.length; i++) {
+      if (rawNotes[i].durationSec >= 0.14 && rawNotes[i].durationSec <= 2.4) {
+        intervals.push({ dt: rawNotes[i].durationSec, w: 0.7 });
+      }
+      if (i > 0) {
+        const ioi = rawNotes[i].startSec - rawNotes[i - 1].startSec;
+        if (ioi >= 0.14 && ioi <= 2.4) intervals.push({ dt: ioi, w: 1.3 });
+      }
+    }
+    intervals.forEach(({ dt, w }) => {
       for (let bpm = 60; bpm <= 160; bpm += 2) {
         const beatSec = 60 / bpm;
-        const ratio = ioi / beatSec;
-        // Prefer ratios near 0.5, 1, 1.5, 2
+        const ratio = dt / beatSec;
         const nearest = Math.round(ratio * 2) / 2;
         if (nearest >= 0.5 && nearest <= 2.5) {
           const err = Math.abs(ratio - nearest);
-          if (err < 0.12) scores.set(bpm, scores.get(bpm) + (1 - err / 0.12));
+          if (err < 0.14) {
+            const quarterBonus = (nearest === 1 || nearest === 2) ? 1.15 : 1.0;
+            scores.set(bpm, scores.get(bpm) + w * quarterBonus * (1 - err / 0.14));
+          }
         }
       }
-    }
+    });
     let bestBpm = 100;
     let bestScore = -1;
     scores.forEach((sc, bpm) => {
-      // Mild bias toward 80-130 BPM
-      const prior = 1 - Math.abs(bpm - 104) / 260;
+      const prior = 1 - Math.abs(bpm - 102) / 280;
       const total = sc * prior;
       if (total > bestScore) { bestScore = total; bestBpm = bpm; }
     });
@@ -318,20 +491,24 @@
 
   function analyzeAudioSamples(rawSamples, inSampleRate, opts) {
     opts = opts || {};
+    const profile = SOURCE_PROFILES[opts.sourceMode] || SOURCE_PROFILES.treble;
     const ds = downsample(rawSamples, inSampleRate, 22050);
-    const samples = ds.samples;
     const sr = ds.sampleRate;
+    const samples = filterAudioForPitch(ds.samples, sr, profile);
     const frameSize = 2048;
     const hopSize = 256;
     const hopSec = hopSize / sr;
     const sensitivity = opts.sensitivity !== undefined ? Number(opts.sensitivity) : 0.55; // 0..1
-    const yinThreshold = 0.12 + sensitivity * 0.14; // 0.12..0.26
-    const minNoteSec = (opts.minNoteMs || 75) / 1000;
+    const maxCmnd = 0.28 + sensitivity * 0.22; // 0.28..0.50
+    const minNoteSec = (opts.minNoteMs || profile.minNoteMs || 110) / 1000;
 
-    if (samples.length < frameSize) return { notes: [], bpm: 100, key: KEY_MAP.C };
+    if (samples.length < frameSize) return { notes: [], bpm: 100, key: KEY_MAP.C, tuningCents: 0, contour: [] };
 
     const numFrames = Math.floor((samples.length - frameSize) / hopSize) + 1;
     const rmsArr = new Float32Array(numFrames);
+    const shortRms = new Float32Array(numFrames); // 23ms centered window for crisp bow-change / onset detection
+    const shortWin = 512;
+    const shortOffset = Math.floor((frameSize - shortWin) / 2);
     let peakRms = 0;
     for (let f = 0; f < numFrames; f++) {
       const off = f * hopSize;
@@ -343,42 +520,66 @@
       const r = Math.sqrt(sum / frameSize);
       rmsArr[f] = r;
       if (r > peakRms) peakRms = r;
-    }
-    if (peakRms < 0.002) return { notes: [], bpm: 100, key: KEY_MAP.C };
 
-    const rmsFloor = Math.max(0.005, peakRms * (0.14 - sensitivity * 0.10));
-    const midiFrames = new Array(numFrames).fill(null);
+      let ssum = 0;
+      for (let i = 0; i < shortWin; i++) {
+        const v = samples[off + shortOffset + i];
+        ssum += v * v;
+      }
+      shortRms[f] = Math.sqrt(ssum / shortWin);
+    }
+    if (peakRms < 0.002) return { notes: [], bpm: 100, key: KEY_MAP.C, tuningCents: 0, contour: [] };
+
+    const rmsFloor = Math.max(0.004, peakRms * (0.13 - sensitivity * 0.095));
+    const frameCandidates = new Array(numFrames);
     const frameBuf = new Float32Array(frameSize);
 
     for (let f = 0; f < numFrames; f++) {
-      if (rmsArr[f] < rmsFloor) continue;
+      if (shortRms[f] < rmsFloor) {
+        frameCandidates[f] = [];
+        continue;
+      }
       const off = f * hopSize;
       for (let i = 0; i < frameSize; i++) frameBuf[i] = samples[off + i];
-      const res = detectPitchYIN(frameBuf, sr, { threshold: yinThreshold });
-      if (res && res.clarity > 0.65) midiFrames[f] = freqToMidiFloat(res.freq);
+      frameCandidates[f] = detectPitchCandidatesYIN(frameBuf, sr, {
+        minFreq: profile.minFreq,
+        maxFreq: profile.maxFreq,
+        maxCmnd
+      });
     }
 
-    // 5-frame median smoothing to suppress vibrato & single-frame glitches
+    // Viterbi DP pitch tracking (eliminates octave flips & single-frame dropouts)
+    const viterbiFrames = viterbiPitchTrack(frameCandidates, shortRms, rmsFloor);
+
+    // Auto tuning calibration (compensates slightly flat/sharp tuning or singing)
+    const tuningOffset = estimateTuningOffset(viterbiFrames);
+    const calibrated = viterbiFrames.map(m => (m === null ? null : m - tuningOffset));
+
+    // 5-frame median smoothing to suppress vibrato & transition spikes
     const smoothed = new Array(numFrames).fill(null);
     for (let f = 0; f < numFrames; f++) {
-      if (midiFrames[f] === null) continue;
+      if (calibrated[f] === null) continue;
       const win = [];
       for (let k = Math.max(0, f - 2); k <= Math.min(numFrames - 1, f + 2); k++) {
-        if (midiFrames[k] !== null) win.push(midiFrames[k]);
+        if (calibrated[k] !== null) win.push(calibrated[k]);
       }
       if (win.length >= 2) smoothed[f] = medianOf(win);
     }
 
-    // Onset flags (energy re-articulation for repeated same-pitch notes)
+    // Valley-then-rise onset detection using crisp 23ms shortRms for repeated same-pitch notes
     const onsets = new Uint8Array(numFrames);
-    for (let f = 3; f < numFrames; f++) {
-      const prev = Math.min(rmsArr[f - 2], rmsArr[f - 3]);
-      if (rmsArr[f] > rmsFloor * 1.4 && prev > 0 && rmsArr[f] / prev > 1.55 && rmsArr[f] > rmsArr[f - 1]) {
+    for (let f = 6; f < numFrames - 1; f++) {
+      if (shortRms[f] < rmsFloor * 1.4) continue;
+      let dipRms = shortRms[f - 2];
+      for (let k = f - 5; k <= f - 2; k++) if (shortRms[k] < dipRms) dipRms = shortRms[k];
+      let prevPeak = 0;
+      for (let k = Math.max(0, f - 14); k <= f - 4; k++) if (shortRms[k] > prevPeak) prevPeak = shortRms[k];
+      if (prevPeak > rmsFloor * 1.4 && dipRms < prevPeak * 0.68 && shortRms[f] > dipRms * 1.45 && shortRms[f] >= shortRms[f - 1]) {
         onsets[f] = 1;
       }
     }
 
-    // Segment frames into discrete notes
+    // Hysteresis segmentation into discrete notes
     const rawNotes = [];
     let segStart = -1;
     let segPitches = [];
@@ -404,8 +605,11 @@
         segPitches = [p];
       } else {
         const curMed = medianOf(segPitches);
-        const pitchChanged = Math.abs(p - curMed) > 0.55;
-        const rearticulated = onsets[f] === 1 && (f - segStart) * hopSec >= minNoteSec * 1.25;
+        const curDiff = Math.abs(p - curMed);
+        const nextP = f + 1 < numFrames ? smoothed[f + 1] : null;
+        // Require 2-frame confirmation for pitch transitions (kills slide/bow blips)
+        const pitchChanged = curDiff > 0.65 && (nextP === null || Math.abs(nextP - curMed) > 0.55);
+        const rearticulated = onsets[f] === 1 && (f - segStart) * hopSec >= minNoteSec * 1.35;
         if (pitchChanged || rearticulated) {
           flushSeg(f);
           segStart = f;
@@ -417,11 +621,12 @@
     }
     flushSeg(numFrames);
 
-    // Merge micro-gaps (< 40ms) between same-pitch notes (not re-articulated)
+    // Merge tiny micro-gaps (< 55ms) between same-pitch notes ONLY if not separated by an onset dip
     const merged = [];
     rawNotes.forEach(n => {
       const prev = merged[merged.length - 1];
-      if (prev && prev.midi === n.midi && (n.startSec - (prev.startSec + prev.durationSec)) < 0.04) {
+      const gap = prev ? (n.startSec - (prev.startSec + prev.durationSec)) : 1;
+      if (prev && prev.midi === n.midi && gap >= 0 && gap < 0.055) {
         prev.durationSec = (n.startSec + n.durationSec) - prev.startSec;
       } else {
         merged.push(Object.assign({}, n));
@@ -430,7 +635,214 @@
 
     const bpm = estimateBpm(merged);
     const key = detectKey(merged);
-    return { notes: merged, bpm, key };
+    const contour = smoothed.map((m, i) => ({ t: i * hopSec, midi: m }));
+    return { notes: merged, bpm, key, tuningCents: Math.round(tuningOffset * 100), contour };
+  }
+
+  /* ---------------- AI Engine (Spotify Basic Pitch, lazy-loaded) + Melody Skyline ---------------- */
+  const BP_BASE = 'assets/ai/basic-pitch';
+  let bpInstancePromise = null;
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[data-lazy-src="${src}"]`);
+      if (existing) {
+        if (existing.dataset.loaded === '1') return resolve();
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('Failed to load ' + src)), { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.dataset.lazySrc = src;
+      s.addEventListener('load', () => { s.dataset.loaded = '1'; resolve(); }, { once: true });
+      s.addEventListener('error', () => reject(new Error('Failed to load ' + src)), { once: true });
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureBasicPitch(onStage) {
+    if (bpInstancePromise) return bpInstancePromise;
+    bpInstancePromise = (async () => {
+      if (!window.tf) {
+        if (onStage) onStage('正在加载 AI 推理引擎（仅首次，约 1.1 MB）…');
+        await loadScriptOnce(BP_BASE + '/tf.es2017.min.js');
+      }
+      if (!window.BasicPitchLib) {
+        if (onStage) onStage('正在加载 Basic Pitch 模块…');
+        await loadScriptOnce(BP_BASE + '/basic-pitch.browser.js');
+      }
+      if (onStage) onStage('正在加载神经网络权重（约 0.9 MB）…');
+      const bp = new window.BasicPitchLib.BasicPitch(BP_BASE + '/model/model.json');
+      await bp.model;
+      return bp;
+    })().catch(err => {
+      bpInstancePromise = null;
+      throw err;
+    });
+    return bpInstancePromise;
+  }
+
+  async function resampleTo22050(samples, inRate) {
+    const targetRate = 22050;
+    if (inRate === targetRate) return samples;
+    const outLen = Math.max(1, Math.round((samples.length * targetRate) / inRate));
+    if (typeof window.OfflineAudioContext === 'function') {
+      try {
+        const off = new window.OfflineAudioContext(1, outLen, targetRate);
+        const buf = off.createBuffer(1, samples.length, inRate);
+        buf.getChannelData(0).set(samples);
+        const src = off.createBufferSource();
+        src.buffer = buf;
+        src.connect(off.destination);
+        src.start(0);
+        const rendered = await off.startRendering();
+        return rendered.getChannelData(0);
+      } catch (_) { /* fall through to linear resampler */ }
+    }
+    const out = new Float32Array(outLen);
+    const ratio = (samples.length - 1) / Math.max(1, outLen - 1);
+    for (let i = 0; i < outLen; i++) {
+      const pos = i * ratio;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const a = samples[idx] || 0;
+      const b = samples[Math.min(samples.length - 1, idx + 1)] || a;
+      out[i] = a + (b - a) * frac;
+    }
+    return out;
+  }
+
+  // Polyphonic Basic Pitch notes -> clean monophonic lead melody via 20ms weighted skyline + continuity
+  function extractMelodySkyline(bpNotes, opts) {
+    opts = opts || {};
+    if (!bpNotes || !bpNotes.length) return { notes: [], contour: [] };
+    const mode = opts.sourceMode || 'treble';
+    const profile = SOURCE_PROFILES[mode] || SOURCE_PROFILES.treble;
+    const sensitivity = opts.sensitivity !== undefined ? Number(opts.sensitivity) : 0.55;
+    const minMidi = Math.floor(freqToMidiFloat(profile.minFreq));
+    const maxMidi = Math.ceil(freqToMidiFloat(profile.maxFreq));
+    const minDurSec = (opts.minNoteMs || 70) / 1000;
+
+    // 1) Filter by frequency range, duration, and adaptive amplitude floor
+    const inRange = bpNotes.filter(n =>
+      n.pitchMidi >= minMidi && n.pitchMidi <= maxMidi && n.durationSeconds >= minDurSec
+    );
+    if (!inRange.length) return { notes: [], contour: [] };
+
+    let maxAmp = 0;
+    inRange.forEach(n => { if (n.amplitude > maxAmp) maxAmp = n.amplitude; });
+    const ampFloor = maxAmp * Math.max(0.08, 0.42 - sensitivity * 0.30);
+    const filtered = inRange
+      .filter(n => n.amplitude >= ampFloor)
+      .map((n, idx) => ({
+        id: idx,
+        midi: Math.round(n.pitchMidi),
+        start: Math.max(0, n.startTimeSeconds),
+        end: Math.max(0, n.startTimeSeconds + n.durationSeconds),
+        amp: n.amplitude
+      }))
+      .sort((a, b) => a.start - b.start || b.midi - a.midi);
+    if (!filtered.length) return { notes: [], contour: [] };
+
+    // 1b) Suppress harmonic overtone ghosts (+12 / +19 / +24 semitones) that start simultaneously
+    //     with a much stronger fundamental (common on bowed strings in Basic Pitch output).
+    const kept = filtered.filter(b => {
+      for (let i = 0; i < filtered.length; i++) {
+        const a = filtered[i];
+        if (a === b) continue;
+        const interval = b.midi - a.midi;
+        if (interval !== 12 && interval !== 19 && interval !== 24) continue;
+        const overlap = Math.min(a.end, b.end) - Math.max(a.start, b.start);
+        if (overlap > 0.06 && Math.abs(b.start - a.start) < 0.12 && b.amp < a.amp * 0.68) {
+          return false;
+        }
+      }
+      return true;
+    });
+    if (!kept.length) return { notes: [], contour: [] };
+
+    // 2) 20ms frame-grid weighted skyline + pitch continuity (keeps lead melody over accompaniment chords)
+    const step = 0.02;
+    const totalSec = kept.reduce((m, n) => Math.max(m, n.end), 0);
+    const numFrames = Math.max(1, Math.ceil(totalSec / step));
+    const skylineBias = mode === 'mixed' ? 0.42 : (mode === 'treble' ? 0.28 : 0.20);
+    const chosenId = new Int32Array(numFrames).fill(-1);
+    const chosenMidi = new Array(numFrames).fill(null);
+
+    let prevNote = null;
+    for (let f = 0; f < numFrames; f++) {
+      const t = (f + 0.5) * step;
+      const active = [];
+      for (let i = 0; i < kept.length; i++) {
+        const n = kept[i];
+        if (n.start > t) break;
+        if (n.end > t) active.push(n);
+      }
+      if (!active.length) {
+        prevNote = null;
+        continue;
+      }
+      if (active.length === 1) {
+        prevNote = active[0];
+        chosenId[f] = prevNote.id;
+        chosenMidi[f] = prevNote.midi;
+        continue;
+      }
+      let minActiveMidi = active[0].midi;
+      for (let i = 1; i < active.length; i++) if (active[i].midi < minActiveMidi) minActiveMidi = active[i].midi;
+
+      let best = active[0];
+      let bestScore = -Infinity;
+      for (let i = 0; i < active.length; i++) {
+        const n = active[i];
+        let score = (n.amp / Math.max(1e-6, maxAmp)) * 1.0;
+        // Prefer higher lead voice (skyline)
+        score += ((n.midi - minActiveMidi) / 12) * skylineBias;
+        // Freshly struck note overtakes decaying tail of previous note
+        if (t - n.start < 0.10) score += 0.16;
+        // Continuity bonus to stay locked on the melody line
+        if (prevNote) {
+          if (prevNote.id === n.id) score += 0.14;
+          else if (Math.abs(n.midi - prevNote.midi) <= 5) score += 0.18;
+          else if (Math.abs(n.midi - prevNote.midi) >= 12) score -= 0.12;
+        }
+        if (score > bestScore) { bestScore = score; best = n; }
+      }
+      prevNote = best;
+      chosenId[f] = best.id;
+      chosenMidi[f] = best.midi;
+    }
+
+    // 3) Reconstruct monophonic segments preserving note identity (keeps repeated same-pitch notes split)
+    const mono = [];
+    let curId = -1;
+    let curMidi = null;
+    let curStart = 0;
+    function flush(endFrame) {
+      if (curId < 0 || curMidi === null) return;
+      const dur = (endFrame - curStart) * step;
+      if (dur >= minDurSec) {
+        mono.push({ midi: curMidi, startSec: curStart * step, durationSec: dur });
+      }
+      curId = -1;
+      curMidi = null;
+    }
+    for (let f = 0; f < numFrames; f++) {
+      if (chosenId[f] !== curId) {
+        flush(f);
+        if (chosenId[f] >= 0) {
+          curId = chosenId[f];
+          curMidi = chosenMidi[f];
+          curStart = f;
+        }
+      }
+    }
+    flush(numFrames);
+
+    const contour = chosenMidi.map((m, i) => ({ t: i * step, midi: m }));
+    return { notes: mono, contour };
   }
 
   /* ---------------- Quantizer & Measure Splitter ---------------- */
@@ -458,25 +870,55 @@
     const beatSec = 60 / bpm;
     const t0 = rawNotes[0].startSec;
 
-    // Snap starts and durations to grid
-    const snapped = rawNotes.map(n => {
-      const startBeat = Math.max(0, Math.round(((n.startSec - t0) / beatSec) / stepBeats) * stepBeats);
+    // 1) Legato gap closing: absorb brief bow-change / breath articulation gaps (< 42% beat or < 200ms)
+    //    so consecutive melodic notes don't spawn ugly stray rests between every note.
+    const maxArticulationGap = Math.min(0.20, beatSec * 0.42);
+    const legatoNotes = rawNotes.map((n, i) => {
+      let dur = n.durationSec;
+      if (i + 1 < rawNotes.length) {
+        const gap = rawNotes[i + 1].startSec - (n.startSec + n.durationSec);
+        if (gap > 0 && gap <= maxArticulationGap) dur = rawNotes[i + 1].startSec - n.startSec;
+      }
+      return { midi: n.midi, startSec: n.startSec, durationSec: dur };
+    });
+
+    // 2) Phase-offset optimization: find sub-grid shift minimizing total onset snapping error
+    let bestPhase = 0;
+    let bestErr = Infinity;
+    for (let p = 0; p < 16; p++) {
+      const phase = (p / 16) * stepBeats;
+      let err = 0;
+      for (let i = 0; i < legatoNotes.length; i++) {
+        const b = (legatoNotes[i].startSec - t0) / beatSec + phase;
+        const snappedB = Math.round(b / stepBeats) * stepBeats;
+        const d = b - snappedB;
+        err += d * d;
+      }
+      if (err < bestErr) { bestErr = err; bestPhase = phase; }
+    }
+
+    // 3) Snap starts and durations to grid
+    const snapped = legatoNotes.map(n => {
+      const startBeat = Math.max(0, Math.round((((n.startSec - t0) / beatSec) + bestPhase) / stepBeats) * stepBeats);
       const rawBeats = Math.max(stepBeats, Math.round((n.durationSec / beatSec) / stepBeats) * stepBeats);
       return { midi: n.midi, startBeat, beats: rawBeats };
     });
 
-    // Resolve overlaps & insert rests
+    // 4) Resolve overlaps & only insert meaningful rests (>= max(0.5, stepBeats))
+    const minRestBeats = Math.max(0.5, stepBeats);
     const timeline = [];
     let cursor = 0;
     for (let i = 0; i < snapped.length; i++) {
       const cur = snapped[i];
       let start = Math.max(cursor, cur.startBeat);
-      if (start > cursor + 0.001) {
-        const gap = Math.round((start - cursor) * 4) / 4;
-        if (gap >= stepBeats) {
-          decomposeBeats(gap).forEach(b => timeline.push({ midi: null, beats: b }));
-          cursor = start;
-        }
+      const gap = Math.round((start - cursor) * 4) / 4;
+      if (gap >= minRestBeats) {
+        decomposeBeats(gap).forEach(b => timeline.push({ midi: null, beats: b }));
+        cursor = start;
+      } else if (gap > 0.001 && timeline.length) {
+        // Tiny sub-half-beat leftover gap -> extend previous note cleanly instead of inserting 16th rest
+        timeline[timeline.length - 1].beats = Math.round((timeline[timeline.length - 1].beats + gap) * 4) / 4;
+        cursor = start;
       }
       let dur = cur.beats;
       if (i + 1 < snapped.length && snapped[i + 1].startBeat > start && start + dur > snapped[i + 1].startBeat) {
@@ -641,9 +1083,70 @@
         const usable = Math.max(30, barW - padLeft - padRight);
         let accW = 0;
 
+        // Precompute x, y, beatPos, and beat-grouped beams for consecutive 1/8 & 1/16 notes
+        const slots = [];
+        let beatCursor = 0;
         bar.forEach((ev, eIdx) => {
           const nx = bx + padLeft + (accW / sumW) * usable;
           accW += weights[eIdx];
+          const sp = ev.midi === null ? null : midiToSpell(ev.midi, keyObj.flats);
+          const ny = sp ? yForStep(staffTop, sp.step) : staffTop + 20;
+          slots.push({ ev, eIdx, nx, ny, sp, beatStart: beatCursor, beatGroup: Math.floor(beatCursor + 0.001) });
+          beatCursor += ev.beats;
+        });
+
+        // Build beam groups (2+ consecutive beamable notes <= 0.5 beats within the same beat)
+        const beamOfSlot = new Map();
+        const beamGroups = [];
+        let run = [];
+        function flushBeamRun() {
+          if (run.length >= 2) {
+            const avgStep = run.reduce((s, sl) => s + sl.sp.step, 0) / run.length;
+            const stemUp = avgStep < 34;
+            const first = run[0];
+            const last = run[run.length - 1];
+            const rawY1 = stemUp ? first.ny - 30 : first.ny + 30;
+            const rawY2 = stemUp ? last.ny - 30 : last.ny + 30;
+            // Clamp slope for clean engraving and ensure every stem has >= 22px clearance
+            let y1 = rawY1, y2 = rawY2;
+            const maxSlope = 9;
+            if (Math.abs(y2 - y1) > maxSlope) {
+              const mid = (y1 + y2) / 2;
+              const halfS = (y2 > y1 ? 1 : -1) * (maxSlope / 2);
+              y1 = mid - halfS;
+              y2 = mid + halfS;
+            }
+            const spanX = Math.max(1, last.nx - first.nx);
+            let adjust = 0;
+            run.forEach(sl => {
+              const t = (sl.nx - first.nx) / spanX;
+              const by = y1 + t * (y2 - y1);
+              if (stemUp) {
+                const need = (sl.ny - 22) - by;
+                if (need < adjust) adjust = need;
+              } else {
+                const need = (sl.ny + 22) - by;
+                if (need > adjust) adjust = need;
+              }
+            });
+            y1 += adjust;
+            y2 += adjust;
+            const grp = { slots: run.slice(), stemUp, y1, y2, firstX: first.nx + (stemUp ? 5.2 : -5.2), lastX: last.nx + (stemUp ? 5.2 : -5.2) };
+            beamGroups.push(grp);
+            run.forEach(sl => beamOfSlot.set(sl.eIdx, grp));
+          }
+          run = [];
+        }
+        slots.forEach(sl => {
+          const beamable = sl.ev.midi !== null && sl.ev.beats <= 0.55;
+          if (!beamable) { flushBeamRun(); return; }
+          if (run.length && run[0].beatGroup !== sl.beatGroup) flushBeamRun();
+          run.push(sl);
+        });
+        flushBeamRun();
+
+        slots.forEach(sl => {
+          const { ev, eIdx, nx, ny, sp } = sl;
           const isSelected = ev.sourceIdx >= 0 && ev.sourceIdx === selectedSourceIdx;
           const isActive = ev.sourceIdx >= 0 && ev.sourceIdx === activeSourceIdx;
           const cls = ['score-ev'];
@@ -672,8 +1175,6 @@
             return;
           }
 
-          const sp = midiToSpell(ev.midi, keyObj.flats);
-          const ny = yForStep(staffTop, sp.step);
           const outOfRange = ev.midi < TREBLE_MIN_MIDI;
           if (outOfRange) cls.push('is-oor');
 
@@ -716,22 +1217,30 @@
             out.push(`<circle cx="${nx + 9.5}" cy="${dotY}" r="1.8" class="note-dot" />`);
           }
 
-          // Stem + flags (all notes < whole)
+          // Stem + flags (or beamed stem)
+          const bGrp = beamOfSlot.get(eIdx);
           if (ev.beats < 3.75) {
-            const stemUp = sp.step < 34; // below B4 -> stem up
+            const stemUp = bGrp ? bGrp.stemUp : (sp.step < 34);
             const sx = stemUp ? nx + 5.2 : nx - 5.2;
             const sy1 = ny;
-            const sy2 = stemUp ? ny - 30 : ny + 30;
+            let sy2 = stemUp ? ny - 30 : ny + 30;
+            if (bGrp) {
+              const spanX = Math.max(1, bGrp.lastX - bGrp.firstX);
+              const t = (sx - bGrp.firstX) / spanX;
+              sy2 = bGrp.y1 + t * (bGrp.y2 - bGrp.y1);
+            }
             out.push(`<line x1="${sx}" y1="${sy1}" x2="${sx}" y2="${sy2}" class="note-stem" />`);
 
-            // Flags for eighth (0.5 / 0.75) and sixteenth (0.25)
-            const flags = ev.beats <= 0.3 ? 2 : (ev.beats <= 0.8 ? 1 : 0);
-            for (let fl = 0; fl < flags; fl++) {
-              const fy = stemUp ? sy2 + fl * 6 : sy2 - fl * 6;
-              if (stemUp) {
-                out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy + 4} ${sx + 9} ${fy + 11} ${sx + 5} ${fy + 16}" class="note-flag" fill="none" />`);
-              } else {
-                out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy - 4} ${sx + 9} ${fy - 11} ${sx + 5} ${fy - 16}" class="note-flag" fill="none" />`);
+            // Flags only when NOT in a beam group
+            if (!bGrp) {
+              const flags = ev.beats <= 0.3 ? 2 : (ev.beats <= 0.8 ? 1 : 0);
+              for (let fl = 0; fl < flags; fl++) {
+                const fy = stemUp ? sy2 + fl * 6 : sy2 - fl * 6;
+                if (stemUp) {
+                  out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy + 4} ${sx + 9} ${fy + 11} ${sx + 5} ${fy + 16}" class="note-flag" fill="none" />`);
+                } else {
+                  out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy - 4} ${sx + 9} ${fy - 11} ${sx + 5} ${fy - 16}" class="note-flag" fill="none" />`);
+                }
               }
             }
           }
@@ -754,6 +1263,32 @@
           // Invisible wider click target
           out.push(`<rect x="${nx - 10}" y="${ny - 16}" width="20" height="32" fill="transparent" />`);
           out.push('</g>');
+        });
+
+        // Draw beam bars connecting beamed 1/8 & 1/16 groups
+        beamGroups.forEach(grp => {
+          out.push(`<line x1="${grp.firstX}" y1="${grp.y1}" x2="${grp.lastX}" y2="${grp.y2}" class="score-beam" />`);
+          // Secondary beam for consecutive 1/16 notes
+          const dir = grp.stemUp ? 5.5 : -5.5;
+          const spanX = Math.max(1, grp.lastX - grp.firstX);
+          for (let i = 0; i < grp.slots.length; i++) {
+            const cur = grp.slots[i];
+            if (cur.ev.beats > 0.3) continue;
+            const next = grp.slots[i + 1];
+            const sx1 = cur.nx + (grp.stemUp ? 5.2 : -5.2);
+            const t1 = (sx1 - grp.firstX) / spanX;
+            const by1 = grp.y1 + t1 * (grp.y2 - grp.y1) + dir;
+            if (next && next.ev.beats <= 0.3) {
+              const sx2 = next.nx + (grp.stemUp ? 5.2 : -5.2);
+              const t2 = (sx2 - grp.firstX) / spanX;
+              const by2 = grp.y1 + t2 * (grp.y2 - grp.y1) + dir;
+              out.push(`<line x1="${sx1}" y1="${by1}" x2="${sx2}" y2="${by2}" class="score-beam" />`);
+            } else if (i === 0 || grp.slots[i - 1].ev.beats > 0.3) {
+              // Short stub beamlet for lone sixteenth inside an eighth group
+              const stub = (i === grp.slots.length - 1 ? -9 : 9);
+              out.push(`<line x1="${sx1}" y1="${by1}" x2="${sx1 + stub}" y2="${by1}" class="score-beam" />`);
+            }
+          }
         });
 
         // Barline at end of measure
@@ -840,12 +1375,18 @@
     const uploadInput = el('score-file-input');
     const dropzone = el('score-dropzone');
     const demoBtn = el('score-demo-btn');
+    const engineSelect = el('score-engine-mode');
+    const sourceModeSelect = el('score-source-mode');
     const metroToggle = el('score-metro-toggle');
     const recStatus = el('score-rec-status');
     const tunerReadout = el('score-tuner');
+    const aiProgressWrap = el('score-ai-progress');
+    const aiProgressBar = el('score-ai-progress-bar');
+    const aiProgressText = el('score-ai-progress-text');
 
     const trimPanel = el('score-trim-panel');
     const waveCanvas = el('score-waveform');
+    const pitchCanvas = el('score-pitch-canvas');
     const trimStartSlider = el('score-trim-start');
     const trimEndSlider = el('score-trim-end');
     const trimInfo = el('score-trim-info');
@@ -855,6 +1396,7 @@
 
     const titleInput = el('score-title-input');
     const bpmInput = el('score-bpm');
+    const bpmLockCheck = el('score-bpm-lock');
     const timeSigSelect = el('score-timesig');
     const gridSelect = el('score-grid');
     const keySelect = el('score-key');
@@ -891,7 +1433,11 @@
       trimStart: 0,
       trimEnd: 0,
       rawNotes: [],         // raw analyzed notes { midi, startSec, durationSec }
+      contour: [],          // detected pitch contour [{ t, midi }]
       events: [],           // editable timeline { midi, beats }
+      engineMode: 'ai',     // 'ai' (Basic Pitch) | 'dsp' (YIN + Viterbi)
+      sourceMode: 'treble', // 'treble' | 'vocal' | 'mixed'
+      bpmLocked: false,
       title: DEMO_MELODY.title,
       bpm: DEMO_MELODY.bpm,
       timeSig: DEMO_MELODY.timeSig,
@@ -918,6 +1464,15 @@
     let recStartMs = 0;
     let metroTimer = 0;
     let recAnalyser = null;
+    let analysisToken = 0;
+    let aiCache = null; // { sliceKey, frames, onsets, durationSec }
+
+    function setAiProgress(visible, pct, label) {
+      if (!aiProgressWrap) return;
+      aiProgressWrap.hidden = !visible;
+      if (aiProgressBar && pct !== undefined) aiProgressBar.style.width = `${Math.max(0, Math.min(100, Math.round(pct * 100)))}%`;
+      if (aiProgressText && label !== undefined) aiProgressText.textContent = label;
+    }
 
     function getAudioCtx() {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -1149,6 +1704,7 @@
 
     function loadAudioBuffer(samples, sampleRate, name) {
       stopAllPlayback();
+      aiCache = null;
       state.audioSamples = samples;
       state.sampleRate = sampleRate;
       state.durationSec = samples.length / sampleRate;
@@ -1168,26 +1724,56 @@
       runAnalysis();
     }
 
-    function runAnalysis() {
-      if (!state.audioSamples) return;
-      const startIdx = Math.max(0, Math.floor(state.trimStart * state.sampleRate));
-      const endIdx = Math.min(state.audioSamples.length, Math.ceil(state.trimEnd * state.sampleRate));
-      if (endIdx - startIdx < 2048) {
-        setStatus('选区太短了，请至少选择 0.5 秒以上的旋律。', true);
-        return;
-      }
-      const slice = state.audioSamples.subarray(startIdx, endIdx);
-      const sensitivity = sensSlider ? Number(sensSlider.value) / 100 : 0.55;
-      const res = analyzeAudioSamples(slice, state.sampleRate, { sensitivity });
+    function drawPitchContour(selDuration) {
+      if (!pitchCanvas) return;
+      const ctx = pitchCanvas.getContext('2d');
+      if (!ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = pitchCanvas.clientWidth || 720;
+      const cssH = 84;
+      pitchCanvas.width = cssW * dpr;
+      pitchCanvas.height = cssH * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      const voiced = state.contour.filter(pt => pt.midi !== null);
+      if (!voiced.length || !selDuration) return;
+      const minM = Math.min(...voiced.map(v => v.midi)) - 2;
+      const maxM = Math.max(...voiced.map(v => v.midi)) + 2;
+      const spanM = Math.max(8, maxM - minM);
+      const yForM = m => cssH - 8 - ((m - minM) / spanM) * (cssH - 16);
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+      // Detected raw contour dots
+      ctx.fillStyle = isLight ? 'rgba(48,37,31,0.32)' : 'rgba(236,229,218,0.32)';
+      voiced.forEach(pt => {
+        const x = (pt.t / selDuration) * cssW;
+        const y = yForM(pt.midi);
+        ctx.fillRect(x, y - 1, 2, 2);
+      });
+
+      // Segmented note bars
+      ctx.fillStyle = isLight ? '#b5722f' : '#e8a15c';
+      state.rawNotes.forEach(n => {
+        const x = (n.startSec / selDuration) * cssW;
+        const w = Math.max(3, (n.durationSec / selDuration) * cssW - 1);
+        const y = yForM(n.midi);
+        ctx.fillRect(x, y - 2.5, w, 5);
+      });
+    }
+
+    function applyAnalysisResult(res, selDuration, engineTag) {
       state.rawNotes = res.notes;
+      state.contour = res.contour || [];
+      drawPitchContour(selDuration);
       if (!res.notes.length) {
         state.events = [];
         state.selectedIdx = -1;
         renderScore();
-        setStatus('这段音频里没有识别到清晰的单音旋律（可尝试调高灵敏度，或选择更干净的独奏/哼唱片段）。', true);
+        setStatus('这段音频里没有识别到清晰旋律（可切换音源模式、调高灵敏度或切换识别引擎再试）。', true);
         return;
       }
-      state.bpm = res.bpm;
+      if (!state.bpmLocked) state.bpm = res.bpm;
       state.baseKeyId = res.key.id;
       state.keyId = res.key.id;
       state.transpose = 0;
@@ -1199,8 +1785,99 @@
       state.events = quantizeNotes(state.rawNotes, { bpm: state.bpm, grid: state.grid });
       state.selectedIdx = -1;
       renderScore();
-      const octNote = state.transpose === 12 ? '（检测到偏低音域，已自动升高一个八度适配高音谱表）' : '';
-      setStatus(`识别完成：提取 ${res.notes.length} 个音符，估算速度 ${state.bpm} BPM，推测调号 ${res.key.label}${octNote}`);
+      const octNote = state.transpose === 12 ? ' · 自动+8度适配高音谱表' : '';
+      const tuneNote = res.tuningCents && Math.abs(res.tuningCents) >= 8 ? ` · 音准校准 ${res.tuningCents > 0 ? '+' : ''}${res.tuningCents} 音分` : '';
+      const bpmNote = state.bpmLocked ? `锁定速度 ${state.bpm} BPM` : `估算速度 ${state.bpm} BPM`;
+      setStatus(`[${engineTag}] 提取 ${res.notes.length} 个音符，${bpmNote}，推测调号 ${res.key.label}${tuneNote}${octNote}`);
+    }
+
+    async function runAnalysis() {
+      if (!state.audioSamples) return;
+      const startIdx = Math.max(0, Math.floor(state.trimStart * state.sampleRate));
+      const endIdx = Math.min(state.audioSamples.length, Math.ceil(state.trimEnd * state.sampleRate));
+      if (endIdx - startIdx < 2048) {
+        setStatus('选区太短了，请至少选择 0.5 秒以上的旋律。', true);
+        return;
+      }
+      const slice = state.audioSamples.subarray(startIdx, endIdx);
+      const selDuration = (endIdx - startIdx) / state.sampleRate;
+      const sensitivity = sensSlider ? Number(sensSlider.value) / 100 : 0.55;
+      const myToken = ++analysisToken;
+
+      if (state.engineMode === 'ai') {
+        const sliceKey = `${state.audioSamples.length}:${state.sampleRate}:${startIdx}:${endIdx}`;
+        const profile = SOURCE_PROFILES[state.sourceMode] || SOURCE_PROFILES.treble;
+        try {
+          let frames, onsets;
+          if (aiCache && aiCache.sliceKey === sliceKey) {
+            frames = aiCache.frames;
+            onsets = aiCache.onsets;
+          } else {
+            setAiProgress(true, 0.05, '正在准备 AI 引擎…');
+            setStatus('正在加载 / 运行 Basic Pitch 神经网络识别…');
+            const bp = await ensureBasicPitch(msg => {
+              if (myToken === analysisToken) setAiProgress(true, 0.15, msg);
+            });
+            if (myToken !== analysisToken) return;
+            setAiProgress(true, 0.25, '正在重采样音频至 22050 Hz…');
+            const resampled = await resampleTo22050(slice, state.sampleRate);
+            if (myToken !== analysisToken) return;
+            frames = [];
+            onsets = [];
+            await bp.evaluateModel(
+              resampled,
+              (f, o) => {
+                for (let i = 0; i < f.length; i++) frames.push(f[i]);
+                for (let i = 0; i < o.length; i++) onsets.push(o[i]);
+              },
+              pct => {
+                if (myToken === analysisToken) {
+                  setAiProgress(true, 0.25 + pct * 0.72, `AI 识别中 ${Math.round(pct * 100)}%…`);
+                }
+              }
+            );
+            if (myToken !== analysisToken) return;
+            aiCache = { sliceKey, frames, onsets, durationSec: selDuration };
+          }
+          setAiProgress(false);
+          const onsetThresh = Math.max(0.25, 0.68 - sensitivity * 0.36);
+          const frameThresh = Math.max(0.16, 0.48 - sensitivity * 0.28);
+          const rawBp = window.BasicPitchLib.noteFramesToTime(
+            window.BasicPitchLib.outputToNotesPoly(
+              frames,
+              onsets,
+              onsetThresh,
+              frameThresh,
+              5,
+              true,
+              profile.maxFreq,
+              profile.minFreq,
+              true,
+              11
+            )
+          );
+          const extracted = extractMelodySkyline(rawBp, {
+            sourceMode: state.sourceMode,
+            sensitivity
+          });
+          const bpm = estimateBpm(extracted.notes);
+          const key = detectKey(extracted.notes);
+          applyAnalysisResult({ notes: extracted.notes, bpm, key, contour: extracted.contour }, selDuration, 'AI Basic Pitch');
+          return;
+        } catch (err) {
+          if (myToken !== analysisToken) return;
+          setAiProgress(false);
+          setStatus('AI 模型加载或推理失败，已自动切回极速本地算法继续识别。', true);
+          // Graceful fallback to local DSP v2
+        }
+      }
+
+      setAiProgress(false);
+      const res = analyzeAudioSamples(slice, state.sampleRate, {
+        sensitivity,
+        sourceMode: state.sourceMode
+      });
+      applyAnalysisResult(res, selDuration, '极速算法 v2');
     }
 
     function reQuantize() {
@@ -1299,8 +1976,10 @@
         }
         setStatus('正在录制：请清晰哼唱或演奏单音旋律，完成后点击停止。');
 
-        // Optional metronome
+        // Optional metronome (auto-lock BPM so user's recorded tempo is preserved!)
         if (metroToggle && metroToggle.checked) {
+          state.bpmLocked = true;
+          if (bpmLockCheck) bpmLockCheck.checked = true;
           const ts = TIME_SIGS[state.timeSig] || TIME_SIGS['4/4'];
           let beat = 0;
           const intervalMs = Math.round(60000 / Math.max(40, Math.min(200, state.bpm)));
@@ -1313,6 +1992,7 @@
 
         // Live tuner + timer loop
         const timeBuf = new Float32Array(recAnalyser.fftSize);
+        const activeProfile = SOURCE_PROFILES[state.sourceMode] || SOURCE_PROFILES.treble;
         const loop = () => {
           if (!state.isRecording) return;
           const elapsed = (Date.now() - recStartMs) / 1000;
@@ -1322,7 +2002,11 @@
           for (let i = 0; i < timeBuf.length; i++) sum += timeBuf[i] * timeBuf[i];
           const rms = Math.sqrt(sum / timeBuf.length);
           if (rms > 0.012) {
-            const p = detectPitchYIN(timeBuf, ctx.sampleRate, { threshold: 0.16 });
+            const p = detectPitchYIN(timeBuf, ctx.sampleRate, {
+              threshold: 0.22,
+              minFreq: activeProfile.minFreq,
+              maxFreq: activeProfile.maxFreq
+            });
             if (p && tunerReadout) {
               const sp = midiToSpell(freqToMidiFloat(p.freq), KEY_MAP[state.keyId].flats);
               tunerReadout.textContent = `${sp.name} · ${Math.round(p.freq)} Hz`;
@@ -1438,6 +2122,7 @@
         .clef-path, .note-head, .note-dot, .rest-fill, .key-acc, .time-sig, .note-acc { fill: #111; }
         .note-head-hollow { fill: #fff; stroke: #111; stroke-width: 1.7; }
         .note-stem, .note-flag, .ledger-line, .rest-stroke, .note-tie { stroke: #111; stroke-width: 1.4; stroke-linecap: round; }
+        .score-beam { stroke: #111; stroke-width: 4; stroke-linecap: butt; }
         .time-sig { font: bold 18px Georgia, serif; }
         .key-acc, .note-acc { font: 15px Georgia, serif; }
         .note-label { font: 10px monospace; fill: #555; }
@@ -1498,9 +2183,25 @@
     if (origPlayBtn) origPlayBtn.addEventListener('click', playOriginalSelection);
     if (analyzeBtn) analyzeBtn.addEventListener('click', runAnalysis);
 
+    if (engineSelect) engineSelect.addEventListener('change', () => {
+      state.engineMode = engineSelect.value === 'dsp' ? 'dsp' : 'ai';
+      if (state.audioSamples) runAnalysis();
+    });
+    if (sourceModeSelect) sourceModeSelect.addEventListener('change', () => {
+      state.sourceMode = sourceModeSelect.value in SOURCE_PROFILES ? sourceModeSelect.value : 'treble';
+      if (state.audioSamples) runAnalysis();
+    });
+    if (sensSlider) sensSlider.addEventListener('change', () => {
+      if (state.audioSamples) runAnalysis();
+    });
+    if (bpmLockCheck) bpmLockCheck.addEventListener('change', () => {
+      state.bpmLocked = !!bpmLockCheck.checked;
+    });
     if (titleInput) titleInput.addEventListener('input', () => { state.title = titleInput.value; });
     if (bpmInput) bpmInput.addEventListener('change', () => {
       state.bpm = Math.max(40, Math.min(220, Number(bpmInput.value) || 100));
+      state.bpmLocked = true;
+      if (bpmLockCheck) bpmLockCheck.checked = true;
       reQuantize();
     });
     if (timeSigSelect) timeSigSelect.addEventListener('change', () => {
@@ -1648,8 +2349,12 @@
     window.__score = {
       TREBLE_MIN_MIDI,
       KEYS,
+      SOURCE_PROFILES,
       detectPitchYIN,
+      detectPitchCandidatesYIN,
       analyzeAudioSamples,
+      extractMelodySkyline,
+      resampleTo22050,
       quantizeNotes,
       buildMeasures,
       renderScoreSVG,

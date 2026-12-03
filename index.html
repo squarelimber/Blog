@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261203-1" />
+    <link rel="stylesheet" href="styles.css?v=20261203-3" />
   </head>
   <body>
     <div class="welcome-screen" id="welcome-screen" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -1112,7 +1112,7 @@ curl -s ifconfig.me</code></pre>
             <p class="eyebrow"><span class="onair-dot"></span>SCORE STUDIO · 音频转五线谱</p>
             <h1>把听到的旋律，<br />直接变成五线谱。</h1>
             <p class="score-lead">纯浏览器本地运行（无需上传服务器）。支持麦克风哼唱/器乐录制与音频上传裁剪，自动识别旋律并生成高音五线谱，支持一键移调、慢速试听、轻量纠错与 A4 谱架打印。</p>
-            <p class="score-scope-note">提示：当前为纯前端单音引擎，最适合<strong>独奏、清唱干声与麦克风哼唱</strong>；遇到带伴奏的原曲时，建议先框选干净的间奏片段尝试，或先分离人声/乐器干声后上传效果更佳。</p>
+            <p class="score-scope-note">提示：内置双识别引擎——默认 <strong>AI 神经网络（Spotify Basic Pitch，开源免费，首次使用时按需加载约 2MB 至浏览器本地运行）</strong> 配合主旋律提纯，对真实器乐录音、哼唱及轻伴奏片段识别精度更高；也可随时切到<strong>极速本地算法</strong>零等待出谱。</p>
           </div>
 
           <div class="score-input-panel" id="score-dropzone">
@@ -1123,14 +1123,35 @@ curl -s ifconfig.me</code></pre>
               <button type="button" class="score-btn" id="score-demo-btn">♪ 加载示例旋律</button>
             </div>
             <div class="score-input-meta">
-              <label class="score-check">
-                <input type="checkbox" id="score-metro-toggle" />
-                <span>录音时开启节拍器（推荐戴耳机，节奏更准）</span>
-              </label>
+              <div class="score-meta-left">
+                <label class="score-inline-select">
+                  <span>识别引擎</span>
+                  <select id="score-engine-mode">
+                    <option value="ai" selected>AI 神经网络（Basic Pitch · 推荐）</option>
+                    <option value="dsp">极速算法（YIN + Viterbi · 零加载）</option>
+                  </select>
+                </label>
+                <label class="score-inline-select">
+                  <span>音源模式</span>
+                  <select id="score-source-mode">
+                    <option value="treble" selected>高音乐器（弦乐 / 管乐，滤除低频）</option>
+                    <option value="vocal">人声 / 通用（清唱 / 哼唱）</option>
+                    <option value="mixed">含轻伴奏片段（强滤波）</option>
+                  </select>
+                </label>
+                <label class="score-check">
+                  <input type="checkbox" id="score-metro-toggle" />
+                  <span>录音开启节拍器（推荐戴耳机，自动锁定 BPM）</span>
+                </label>
+              </div>
               <div class="score-live-indicators">
                 <span class="score-rec-timer" id="score-rec-status" aria-live="polite"></span>
                 <span class="score-tuner-badge">实时音高：<b id="score-tuner">待机</b></span>
               </div>
+            </div>
+            <div class="score-ai-progress" id="score-ai-progress" hidden>
+              <div class="score-ai-progress-track"><b id="score-ai-progress-bar"></b></div>
+              <span class="score-ai-progress-text" id="score-ai-progress-text">正在加载 AI 模型…</span>
             </div>
           </div>
 
@@ -1140,6 +1161,8 @@ curl -s ifconfig.me</code></pre>
               <span class="score-trim-info" id="score-trim-info"></span>
             </div>
             <canvas class="score-waveform" id="score-waveform" height="96"></canvas>
+            <div class="score-pitch-head"><span>PITCH CONTOUR · 识别到的音高轨迹（灰点为基频，琥珀条为切分音符）</span></div>
+            <canvas class="score-pitch-canvas" id="score-pitch-canvas" height="84"></canvas>
             <div class="score-trim-controls">
               <label class="score-slider-field">
                 <span>起点</span>
@@ -1164,10 +1187,13 @@ curl -s ifconfig.me</code></pre>
 
           <div class="score-controls">
             <div class="score-control-row">
-              <label class="score-field">
-                <span>速度 BPM</span>
-                <input type="number" id="score-bpm" min="40" max="220" step="1" value="108" />
-              </label>
+              <div class="score-field">
+                <div class="score-field-head">
+                  <span>速度 BPM</span>
+                  <label class="score-lock-check"><input type="checkbox" id="score-bpm-lock" />锁定</label>
+                </div>
+                <input type="number" id="score-bpm" min="40" max="220" step="1" value="108" aria-label="速度 BPM" />
+              </div>
               <label class="score-field">
                 <span>拍号</span>
                 <select id="score-timesig">
@@ -1299,7 +1325,7 @@ curl -s ifconfig.me</code></pre>
     <script src="strengths.js" defer></script>
     <script src="emotion.js" defer></script>
     <script src="bigfive.js" defer></script>
-    <script src="score.js?v=20261203-1" defer></script>
+    <script src="score.js?v=20261203-3" defer></script>
     <script src="guestbook.js" defer></script>
     <script src="site.js" defer></script>
     <script src="motion.js" defer></script>

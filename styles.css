@@ -1134,11 +1134,16 @@ body.welcome-open { overflow: hidden; }
   font-size: 13px;
   color: var(--muted);
 }
+.score-meta-left { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .score-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .score-check input { accent-color: var(--amber); width: 15px; height: 15px; }
 .score-live-indicators { display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-size: 12px; }
 .score-rec-timer { color: var(--warn); font-weight: 500; }
 .score-tuner-badge b { color: var(--amber); font-weight: 500; }
+.score-ai-progress { margin-top: 14px; display: grid; gap: 6px; }
+.score-ai-progress-track { height: 4px; background: var(--line); overflow: hidden; }
+.score-ai-progress-track b { display: block; height: 100%; width: 0%; background: var(--amber); box-shadow: 0 0 8px var(--amber-glow); transition: width 0.2s ease; }
+.score-ai-progress-text { font-family: var(--mono); font-size: 11.5px; color: var(--amber); }
 
 .score-trim-panel {
   margin-top: 20px;
@@ -1149,6 +1154,8 @@ body.welcome-open { overflow: hidden; }
 .score-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.12em; color: var(--amber); }
 .score-trim-info { color: var(--muted); letter-spacing: 0.04em; }
 .score-waveform { width: 100%; height: 96px; display: block; background: var(--bg-2); border: 1px solid var(--line); }
+.score-pitch-head { margin: 12px 0 6px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--faint); }
+.score-pitch-canvas { width: 100%; height: 84px; display: block; background: var(--bg-2); border: 1px solid var(--line); }
 .score-trim-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
 .score-slider-field { display: grid; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .score-slider-field input { accent-color: var(--amber); width: 100%; }
@@ -1166,7 +1173,10 @@ body.welcome-open { overflow: hidden; }
 }
 .score-control-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; align-items: end; }
 .score-field { display: grid; gap: 6px; }
+.score-field-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .score-field span { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; color: var(--muted); }
+.score-lock-check { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 11px; color: var(--faint); cursor: pointer; }
+.score-lock-check input { accent-color: var(--amber); width: 13px; height: 13px; margin: 0; }
 .score-field input, .score-field select, .score-inline-select select {
   width: 100%;
   padding: 8px 10px;
@@ -1269,6 +1279,7 @@ body.welcome-open { overflow: hidden; }
 .score-svg .ledger-line,
 .score-svg .rest-stroke,
 .score-svg .note-tie { stroke: var(--ink); stroke-width: 1.45; stroke-linecap: round; }
+.score-svg .score-beam { stroke: var(--ink); stroke-width: 4; stroke-linecap: butt; }
 .score-svg .time-sig { font: 600 18px var(--serif); }
 .score-svg .key-acc, .score-svg .note-acc { font: 15px var(--serif); }
 .score-svg .note-label { font: 10px var(--mono); fill: var(--muted); }
@@ -1333,7 +1344,7 @@ body.welcome-open { overflow: hidden; }
   .score-sheet-meta { color: #444; }
   .score-sheet { border: none; background: #fff; padding: 8px 0; overflow: visible; }
   .score-svg .staff-line { stroke: #333; }
-  .score-svg .bar-line, .score-svg .bar-line-final, .score-svg .note-stem, .score-svg .note-flag, .score-svg .ledger-line, .score-svg .rest-stroke, .score-svg .note-tie { stroke: #111; }
+  .score-svg .bar-line, .score-svg .bar-line-final, .score-svg .note-stem, .score-svg .note-flag, .score-svg .ledger-line, .score-svg .rest-stroke, .score-svg .note-tie, .score-svg .score-beam { stroke: #111; }
   .score-svg .clef-path, .score-svg .note-head, .score-svg .note-dot, .score-svg .rest-fill, .score-svg .key-acc, .score-svg .time-sig, .score-svg .note-acc, .score-svg .note-label { fill: #111; }
   .score-svg .note-head-hollow { fill: #fff; stroke: #111; }
   body { background: #fff; color: #111; }

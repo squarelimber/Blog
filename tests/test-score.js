@@ -52,6 +52,31 @@ function makeSine(freq, durSec, sr) {
   return out;
 }
 
+// Realistic acoustic bowed-string tone: strong 2nd/3rd harmonics + vibrato + 50Hz room hum + detune
+function makeAcousticNote(midi, durSec, sr, opts) {
+  opts = opts || {};
+  const detuneCents = opts.detuneCents || 0;
+  const baseFreq = 440 * Math.pow(2, (midi + detuneCents / 100 - 69) / 12);
+  const n = Math.floor(durSec * sr);
+  const out = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const env = Math.min(1, i / (sr * 0.025), (n - 1 - i) / (sr * 0.025));
+    const vib = opts.vibrato ? Math.pow(2, (0.22 * Math.sin(2 * Math.PI * 5.5 * t)) / 12) : 1;
+    phase += (2 * Math.PI * baseFreq * vib) / sr;
+    // Strong 2nd harmonic (1.35x fundamental!) typical of acoustic violin G/D strings
+    const sig = 0.30 * Math.sin(phase)
+      + 0.40 * Math.sin(2 * phase + 0.4)
+      + 0.22 * Math.sin(3 * phase + 0.9)
+      + 0.10 * Math.sin(4 * phase)
+      + 0.05 * Math.sin(5 * phase);
+    const hum50 = 0.14 * Math.sin(2 * Math.PI * 50 * t);
+    out[i] = env * sig + hum50;
+  }
+  return out;
+}
+
 function concatBuffers(parts) {
   const total = parts.reduce((s, p) => s + p.length, 0);
   const out = new Float32Array(total);
@@ -121,6 +146,84 @@ const ready = w => new Promise(res => {
   const midis = analyzed.notes.map(n => n.midi);
   check('analyzeAudioSamples detects 4 notes', midis.length === 4);
   check('analyzeAudioSamples exact pitches [55,62,69,76]', JSON.stringify(midis) === JSON.stringify([55, 62, 69, 76]));
+  if (JSON.stringify(midis) !== JSON.stringify([55, 62, 69, 76])) console.log('  got open:', analyzed.notes);
+
+  // ---- Realistic acoustic Ode to Joy (strong 2nd harmonic + 50Hz hum + vibrato + -28c detune + 75ms bow gaps) ----
+  const bowGap = new Float32Array(Math.floor(sr * 0.075));
+  const odeNotes = [66, 66, 67, 69, 69, 67, 66, 64]; // F#4 F#4 G4 A4 A4 G4 F#4 E4 at ~100 BPM
+  const odeParts = [];
+  odeNotes.forEach((m, idx) => {
+    odeParts.push(makeAcousticNote(m, 0.52, sr, { vibrato: true, detuneCents: -28 }));
+    if (idx < odeNotes.length - 1) odeParts.push(bowGap);
+  });
+  const odeBuf = concatBuffers(odeParts);
+  const odeRes = api.analyzeAudioSamples(odeBuf, sr, { sensitivity: 0.55, sourceMode: 'treble' });
+  const odeMidis = odeRes.notes.map(n => n.midi);
+  check('acoustic Ode to Joy: no octave flips / exact 8 notes', JSON.stringify(odeMidis) === JSON.stringify(odeNotes));
+  if (JSON.stringify(odeMidis) !== JSON.stringify(odeNotes)) console.log('  got ode:', odeRes.notes);
+  check('acoustic Ode to Joy: tuning calibration detects ~-28c', Math.abs(odeRes.tuningCents + 28) <= 12);
+  const odeQuant = api.quantizeNotes(odeRes.notes, { bpm: 100, grid: 8 });
+  const odeRests = odeQuant.filter(e => e.midi === null).length;
+  check('acoustic Ode to Joy: bow gaps do not create stray rests', odeRests === 0);
+  check('acoustic Ode to Joy: 8 clean quantized notes', odeQuant.length === 8);
+
+  // ---- SVG Beaming for consecutive eighth notes ----
+  api.loadEvents([{ midi: 62, beats: 0.5 }, { midi: 64, beats: 0.5 }, { midi: 66, beats: 0.5 }, { midi: 67, beats: 0.5 }, { midi: 69, beats: 2 }], { keyId: 'D', bpm: 100, timeSig: '4/4' });
+  check('SVG renders beam bars for consecutive 1/8 notes', doc.querySelectorAll('#score-sheet .score-beam').length >= 2);
+
+  // ---- Basic Pitch vendor files & Skyline polyphonic-to-melody extraction ----
+  const bpDir = path.join(BLOG, 'assets', 'ai', 'basic-pitch');
+  check('Basic Pitch vendored files present',
+    fs.existsSync(path.join(bpDir, 'tf.es2017.min.js')) &&
+    fs.existsSync(path.join(bpDir, 'basic-pitch.browser.js')) &&
+    fs.existsSync(path.join(bpDir, 'model', 'model.json')) &&
+    fs.existsSync(path.join(bpDir, 'model', 'group1-shard1of1.bin')) &&
+    fs.existsSync(path.join(bpDir, 'LICENSE'))
+  );
+  // Load basic-pitch.browser.js into jsdom window to verify syntax & exports
+  const bpScript = doc.createElement('script');
+  bpScript.textContent = fs.readFileSync(path.join(bpDir, 'basic-pitch.browser.js'), 'utf8');
+  doc.body.appendChild(bpScript);
+  check('BasicPitchLib exported cleanly', !!(w.BasicPitchLib && w.BasicPitchLib.BasicPitch && w.BasicPitchLib.outputToNotesPoly && w.BasicPitchLib.noteFramesToTime));
+
+  // Polyphonic lead violin (D5, E5, F#5, F#5, E5) over simultaneous lower guitar/piano accompaniment (D4, A4)
+  const polyInput = [
+    // accompaniment chords underneath
+    { pitchMidi: 62, startTimeSeconds: 0.0, durationSeconds: 1.0, amplitude: 0.55 },
+    { pitchMidi: 69, startTimeSeconds: 0.0, durationSeconds: 1.0, amplitude: 0.50 },
+    { pitchMidi: 62, startTimeSeconds: 1.0, durationSeconds: 1.5, amplitude: 0.52 },
+    // lead violin melody on top (including repeated F#5 -> F#5)
+    { pitchMidi: 74, startTimeSeconds: 0.0, durationSeconds: 0.48, amplitude: 0.80 },
+    { pitchMidi: 76, startTimeSeconds: 0.5, durationSeconds: 0.48, amplitude: 0.82 },
+    { pitchMidi: 78, startTimeSeconds: 1.0, durationSeconds: 0.46, amplitude: 0.85 },
+    { pitchMidi: 78, startTimeSeconds: 1.5, durationSeconds: 0.46, amplitude: 0.84 },
+    { pitchMidi: 76, startTimeSeconds: 2.0, durationSeconds: 0.48, amplitude: 0.80 }
+  ];
+  const skyline = api.extractMelodySkyline(polyInput, { sourceMode: 'mixed', sensitivity: 0.55 });
+  const skyMidis = skyline.notes.map(n => n.midi);
+  check('extractMelodySkyline isolates top lead melody & splits repeats', JSON.stringify(skyMidis) === JSON.stringify([74, 76, 78, 78, 76]));
+
+  // Overtone ghost suppression (+19 semitones weaker harmonic from real Basic Pitch output on violin)
+  const overtoneInput = [
+    { pitchMidi: 66, startTimeSeconds: 0.0, durationSeconds: 0.48, amplitude: 0.74 },
+    { pitchMidi: 67, startTimeSeconds: 0.52, durationSeconds: 0.48, amplitude: 0.76 },
+    { pitchMidi: 86, startTimeSeconds: 0.52, durationSeconds: 0.41, amplitude: 0.35 }, // 3rd harmonic ghost
+    { pitchMidi: 69, startTimeSeconds: 1.04, durationSeconds: 0.48, amplitude: 0.74 },
+    { pitchMidi: 88, startTimeSeconds: 1.03, durationSeconds: 0.42, amplitude: 0.38 }, // 3rd harmonic ghost
+    { pitchMidi: 64, startTimeSeconds: 1.57, durationSeconds: 0.49, amplitude: 0.74 },
+    { pitchMidi: 83, startTimeSeconds: 1.56, durationSeconds: 0.41, amplitude: 0.31 }  // 3rd harmonic ghost
+  ];
+  const cleanOver = api.extractMelodySkyline(overtoneInput, { sourceMode: 'mixed', sensitivity: 0.55 });
+  check('extractMelodySkyline suppresses weaker +19 overtone ghosts', JSON.stringify(cleanOver.notes.map(n => n.midi)) === JSON.stringify([66, 67, 69, 64]));
+
+  const resampled48 = await api.resampleTo22050(new Float32Array(48000), 48000);
+  check('resampleTo22050 resamples 1s 48kHz -> 22050 samples', resampled48.length === 22050);
+
+  const engineSel = doc.querySelector('#score-engine-mode');
+  check('engine selector defaults to ai', engineSel && engineSel.value === 'ai');
+  engineSel.value = 'dsp';
+  engineSel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  check('engine selector switches to dsp', api.getState().engineMode === 'dsp');
 
   // ---- Treble range warning + octave shift + key preset ----
   api.loadEvents([{ midi: 48, beats: 1 }, { midi: 52, beats: 1 }, { midi: 55, beats: 2 }], { keyId: 'C', bpm: 100, timeSig: '4/4' });
