@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261103-6" />
+    <link rel="stylesheet" href="styles.css?v=20261203-1" />
   </head>
   <body>
     <div class="welcome-screen" id="welcome-screen" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -26,6 +26,7 @@
         <a href="#notes">随笔</a>
         <a href="#/projects">归档</a>
         <a href="#/tests">测评</a>
+        <a href="#/score">转谱</a>
         <a href="#/guestbook">留言</a>
         <a href="#elsewhere">足迹</a>
       </nav>
@@ -130,6 +131,7 @@
               <a href="#/tests"><b class="row-idx">03</b><span>测评</span><b>↗</b></a>
               <a href="#/guestbook"><b class="row-idx">04</b><span>留言</span><b>↗</b></a>
               <a href="https://squarelimber.github.io/asset-tracker/" target="_blank" rel="noreferrer"><b class="row-idx">05</b><span>资产追踪</span><b>↗</b></a>
+              <a href="#/score"><b class="row-idx">06</b><span>旋律转谱</span><b>↗</b></a>
             </div>
             <p class="hint">更多链接会慢慢补充。</p>
           </div>
@@ -1103,6 +1105,188 @@ curl -s ifconfig.me</code></pre>
           </div>
         </section>
       </div>
+      <div class="view" id="view-score" hidden>
+        <section class="score-page">
+          <div class="score-hero">
+            <a class="post-back" href="#/home">← 返回首页</a>
+            <p class="eyebrow"><span class="onair-dot"></span>SCORE STUDIO · 音频转五线谱</p>
+            <h1>把听到的旋律，<br />直接变成五线谱。</h1>
+            <p class="score-lead">纯浏览器本地运行（无需上传服务器）。支持麦克风哼唱/器乐录制与音频上传裁剪，自动识别旋律并生成高音五线谱，支持一键移调、慢速试听、轻量纠错与 A4 谱架打印。</p>
+            <p class="score-scope-note">提示：当前为纯前端单音引擎，最适合<strong>独奏、清唱干声与麦克风哼唱</strong>；遇到带伴奏的原曲时，建议先框选干净的间奏片段尝试，或先分离人声/乐器干声后上传效果更佳。</p>
+          </div>
+
+          <div class="score-input-panel" id="score-dropzone">
+            <div class="score-input-actions">
+              <button type="button" class="primary-button score-rec-btn" id="score-record-btn">● 麦克风录制旋律</button>
+              <label class="score-btn score-upload-btn" for="score-file-input">↑ 上传音频（MP3 / WAV / M4A）</label>
+              <input type="file" id="score-file-input" accept="audio/*" hidden />
+              <button type="button" class="score-btn" id="score-demo-btn">♪ 加载示例旋律</button>
+            </div>
+            <div class="score-input-meta">
+              <label class="score-check">
+                <input type="checkbox" id="score-metro-toggle" />
+                <span>录音时开启节拍器（推荐戴耳机，节奏更准）</span>
+              </label>
+              <div class="score-live-indicators">
+                <span class="score-rec-timer" id="score-rec-status" aria-live="polite"></span>
+                <span class="score-tuner-badge">实时音高：<b id="score-tuner">待机</b></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="score-trim-panel" id="score-trim-panel" hidden>
+            <div class="score-panel-head">
+              <span class="score-panel-label">WAVEFORM TRIM · 框选目标旋律片段</span>
+              <span class="score-trim-info" id="score-trim-info"></span>
+            </div>
+            <canvas class="score-waveform" id="score-waveform" height="96"></canvas>
+            <div class="score-trim-controls">
+              <label class="score-slider-field">
+                <span>起点</span>
+                <input type="range" id="score-trim-start" min="0" max="30" step="0.1" value="0" />
+              </label>
+              <label class="score-slider-field">
+                <span>终点</span>
+                <input type="range" id="score-trim-end" min="0" max="30" step="0.1" value="30" />
+              </label>
+              <label class="score-slider-field">
+                <span>灵敏度</span>
+                <input type="range" id="score-sensitivity" min="15" max="90" step="5" value="55" />
+              </label>
+            </div>
+            <div class="score-trim-actions">
+              <button type="button" class="score-btn" id="score-orig-play">▶ 试听选区原音</button>
+              <button type="button" class="primary-button" id="score-analyze-btn">重新识别选区 <span>→</span></button>
+            </div>
+          </div>
+
+          <p class="score-status" id="score-status" role="status" aria-live="polite"></p>
+
+          <div class="score-controls">
+            <div class="score-control-row">
+              <label class="score-field">
+                <span>速度 BPM</span>
+                <input type="number" id="score-bpm" min="40" max="220" step="1" value="108" />
+              </label>
+              <label class="score-field">
+                <span>拍号</span>
+                <select id="score-timesig">
+                  <option value="4/4">4/4</option>
+                  <option value="3/4">3/4</option>
+                  <option value="2/4">2/4</option>
+                  <option value="6/8">6/8</option>
+                </select>
+              </label>
+              <label class="score-field">
+                <span>最小节奏精度</span>
+                <select id="score-grid">
+                  <option value="4">四分音符（极简）</option>
+                  <option value="8" selected>八分音符（推荐）</option>
+                  <option value="16">十六分音符（精细）</option>
+                </select>
+              </label>
+              <label class="score-field">
+                <span>显示调号</span>
+                <select id="score-key">
+                  <option value="C">C 大调</option>
+                  <option value="G">G 大调 (1♯)</option>
+                  <option value="D" selected>D 大调 (2♯)</option>
+                  <option value="A">A 大调 (3♯)</option>
+                  <option value="E">E 大调 (4♯)</option>
+                  <option value="B">B 大调 (5♯)</option>
+                  <option value="F">F 大调 (1♭)</option>
+                  <option value="Bb">B♭ 大调 (2♭)</option>
+                  <option value="Eb">E♭ 大调 (3♭)</option>
+                  <option value="Ab">A♭ 大调 (4♭)</option>
+                  <option value="Db">D♭ 大调 (5♭)</option>
+                </select>
+              </label>
+              <label class="score-field">
+                <span>音符标注</span>
+                <select id="score-label-mode">
+                  <option value="none" selected>纯净五线谱</option>
+                  <option value="note">音名（G3 / A4）</option>
+                  <option value="jianpu">首调简谱（1–7）</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="score-control-row score-transpose-row">
+              <div class="score-btn-group" aria-label="移调与八度调节">
+                <span class="score-group-label">音域 / 移调</span>
+                <button type="button" class="score-chip" id="score-oct-down">−1 八度</button>
+                <button type="button" class="score-chip" id="score-oct-up">+1 八度</button>
+                <button type="button" class="score-chip" id="score-semi-down">−半音</button>
+                <button type="button" class="score-chip" id="score-semi-up">+半音</button>
+                <button type="button" class="score-chip" id="score-transpose-reset">还原</button>
+              </div>
+              <div class="score-btn-group" id="score-key-presets" aria-label="常用调号一键移调">
+                <span class="score-group-label">常用调号</span>
+                <button type="button" class="score-chip" data-target-key="G">转 G 调</button>
+                <button type="button" class="score-chip" data-target-key="D">转 D 调</button>
+                <button type="button" class="score-chip" data-target-key="A">转 A 调</button>
+                <button type="button" class="score-chip" data-target-key="C">转 C 调</button>
+                <button type="button" class="score-chip" data-target-key="F">转 F 调</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="score-range-hint" id="score-range-hint" hidden></p>
+
+          <div class="score-stage">
+            <div class="score-stage-head">
+              <input type="text" class="score-title-input" id="score-title-input" value="欢乐颂（D 大调示例）" aria-label="乐谱标题" placeholder="输入曲名（打印时会显示在谱头）" />
+              <p class="score-sheet-meta" id="score-sheet-meta"></p>
+            </div>
+
+            <div class="score-playback-bar">
+              <div class="score-btn-group">
+                <button type="button" class="primary-button" id="score-play-btn">▶ 试听乐谱</button>
+                <button type="button" class="score-btn" id="score-stop-btn">■ 停止</button>
+                <label class="score-inline-select">
+                  <span>倍速</span>
+                  <select id="score-speed">
+                    <option value="0.5">0.5×</option>
+                    <option value="0.75">0.75× 慢练</option>
+                    <option value="1" selected>1.0× 原速</option>
+                    <option value="1.25">1.25×</option>
+                  </select>
+                </label>
+              </div>
+              <div class="score-btn-group">
+                <button type="button" class="score-btn" id="score-export-midi">↓ 导出 MIDI</button>
+                <button type="button" class="score-btn" id="score-export-svg">↓ 导出 SVG</button>
+                <button type="button" class="score-btn score-print-btn" id="score-print-btn">⎙ 谱架打印 / PDF</button>
+              </div>
+            </div>
+
+            <div class="score-note-editor" id="score-note-editor" hidden>
+              <span class="score-note-editor-label" id="score-note-editor-label">已选音符</span>
+              <div class="score-btn-group">
+                <button type="button" class="score-chip" data-act="pitch-down">降半音 ↓</button>
+                <button type="button" class="score-chip" data-act="pitch-up">升半音 ↑</button>
+                <button type="button" class="score-chip" data-act="oct-down">−8va</button>
+                <button type="button" class="score-chip" data-act="oct-up">+8va</button>
+                <button type="button" class="score-chip" data-act="dur-shorter">时值减半</button>
+                <button type="button" class="score-chip" data-act="dur-longer">时值加长</button>
+                <button type="button" class="score-chip" data-act="toggle-rest">切休止符</button>
+                <button type="button" class="score-chip is-danger" data-act="delete">删除</button>
+              </div>
+            </div>
+
+            <div class="score-sheet" id="score-sheet"></div>
+          </div>
+
+          <details class="score-text-drawer">
+            <summary>文本谱面快速微调（点击展开，可批量改音高或时值）</summary>
+            <p class="score-drawer-hint">格式：<code>音名/时值</code>（如 <code>D4/4 F#4/4 A4/2 | R/4 G4/8 A4/8</code>，支持 <code>1</code> 全音符、<code>2.</code> 附点二分、<code>2</code> 二分、<code>4.</code> 附点四分、<code>4</code> 四分、<code>8</code> 八分、<code>16</code> 十六分，<code>R</code> 表示休止符）。也可以直接点击上方五线谱里的单个音符微调。</p>
+            <textarea class="score-notation-text" id="score-notation-text" rows="4" spellcheck="false"></textarea>
+            <div class="score-drawer-actions">
+              <button type="button" class="score-btn" id="score-notation-apply">应用文本修改 ↗</button>
+            </div>
+          </details>
+        </section>
+      </div>
     </main>
 
     <footer>
@@ -1115,6 +1299,7 @@ curl -s ifconfig.me</code></pre>
     <script src="strengths.js" defer></script>
     <script src="emotion.js" defer></script>
     <script src="bigfive.js" defer></script>
+    <script src="score.js?v=20261203-1" defer></script>
     <script src="guestbook.js" defer></script>
     <script src="site.js" defer></script>
     <script src="motion.js" defer></script>

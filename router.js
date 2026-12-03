@@ -12,6 +12,7 @@
     asset: { view: 'view-asset', title: '自建一个本地优先的资产追踪 App | ChocoCake', desc: '本地优先的资产追踪 App：Flutter + Drift，数据只在本地。', rail: 'PROJECT NOTE' },
     qwen: { view: 'view-qwen', title: 'Qwen3.8-27B 本地部署与 OpenCode 实战优化 | ChocoCake', desc: '24GB 显存下 llama.cpp、MTP、推理与上下文调优完整记录。', rail: 'TECH NOTE' },
     ytdlp: { view: 'view-ytdlp', title: 'yt-dlp 下载 YouTube 403 踩坑全记录 | ChocoCake', desc: 'YouTube 403 排查：根因是缺少登录 Cookie。', rail: 'TECH NOTE' },
+    score: { view: 'view-score', title: '旋律转谱 · ChocoCake', desc: '录音或上传音频，在浏览器本地生成可移调、可试听、可打印的高音五线谱。', rail: 'SCORE STUDIO' },
     guestbook: { view: 'view-guestbook', title: '留言板 · ChocoCake', desc: 'ChocoCake 小站的留言板。', rail: 'GUESTBOOK' }
   };
   const views = Array.from(document.querySelectorAll('.view'));
