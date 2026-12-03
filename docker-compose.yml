@@ -25,10 +25,10 @@ services:
     command: node guestbook.js
     environment:
       PORT: "3999"
-      DATA_DIR: /app/data
+      DATA_DIR: /data
     volumes:
       - ./server:/app:ro
-      - ${GUESTBOOK_DATA_DIR:-guestbook_data}:/app/data
+      - ${GUESTBOOK_DATA_DIR:-guestbook_data}:/data
 
 volumes:
   caddy_data:
