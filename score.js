@@ -684,6 +684,57 @@
     return bpInstancePromise;
   }
 
+  function normalizeAudio(samples, targetPeak, maxGain) {
+    targetPeak = targetPeak || 0.88;
+    maxGain = maxGain || 24; // up to ~+27.6 dB clean digital boost
+    if (!samples || !samples.length) return { samples: new Float32Array(0), gain: 1, gainDb: 0 };
+    let mean = 0;
+    for (let i = 0; i < samples.length; i++) mean += samples[i];
+    mean /= samples.length;
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const a = Math.abs(samples[i] - mean);
+      if (a > peak) peak = a;
+    }
+    if (peak < 0.0004) return { samples: samples.slice(), gain: 1, gainDb: 0 };
+    const gain = peak < targetPeak ? Math.min(maxGain, targetPeak / peak) : 1;
+    const out = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      const v = (samples[i] - mean) * gain;
+      out[i] = v > 1 ? 1 : (v < -1 ? -1 : v);
+    }
+    return { samples: out, gain, gainDb: gain > 1.01 ? Math.round(20 * Math.log10(gain)) : 0 };
+  }
+
+  function extractActiveMono(audioBuf) {
+    const ch = audioBuf.numberOfChannels;
+    const len = audioBuf.length;
+    if (ch <= 1) return audioBuf.getChannelData(0).slice();
+    // Pick active channels so a silent stereo channel never halves microphone gain
+    const peaks = [];
+    for (let c = 0; c < ch; c++) {
+      const d = audioBuf.getChannelData(c);
+      let p = 0;
+      for (let i = 0; i < len; i += 4) {
+        const a = Math.abs(d[i]);
+        if (a > p) p = a;
+      }
+      peaks.push(p);
+    }
+    const maxP = Math.max(...peaks);
+    const active = [];
+    for (let c = 0; c < ch; c++) if (peaks[c] >= maxP * 0.25) active.push(audioBuf.getChannelData(c));
+    if (!active.length) return audioBuf.getChannelData(0).slice();
+    if (active.length === 1) return active[0].slice();
+    const out = new Float32Array(len);
+    const scale = 1 / active.length;
+    for (let c = 0; c < active.length; c++) {
+      const d = active[c];
+      for (let i = 0; i < len; i++) out[i] += d[i] * scale;
+    }
+    return out;
+  }
+
   async function resampleTo22050(samples, inRate) {
     const targetRate = 22050;
     if (inRate === targetRate) return samples;
@@ -1379,6 +1430,7 @@
     const sourceModeSelect = el('score-source-mode');
     const metroToggle = el('score-metro-toggle');
     const recStatus = el('score-rec-status');
+    const micBar = el('score-mic-bar');
     const tunerReadout = el('score-tuner');
     const aiProgressWrap = el('score-ai-progress');
     const aiProgressBar = el('score-ai-progress-bar');
@@ -1819,8 +1871,9 @@
               if (myToken === analysisToken) setAiProgress(true, 0.15, msg);
             });
             if (myToken !== analysisToken) return;
-            setAiProgress(true, 0.25, '正在重采样音频至 22050 Hz…');
-            const resampled = await resampleTo22050(slice, state.sampleRate);
+            setAiProgress(true, 0.25, '正在重采样并校准音量…');
+            const normSlice = normalizeAudio(slice, 0.88, 16).samples;
+            const resampled = await resampleTo22050(normSlice, state.sampleRate);
             if (myToken !== analysisToken) return;
             frames = [];
             onsets = [];
@@ -1896,14 +1949,9 @@
         if (!ctx) throw new Error('当前浏览器不支持 Web Audio API');
         const arrBuf = await file.arrayBuffer();
         const audioBuf = await ctx.decodeAudioData(arrBuf);
-        const len = audioBuf.length;
-        const mono = new Float32Array(len);
-        const ch = audioBuf.numberOfChannels;
-        for (let c = 0; c < ch; c++) {
-          const data = audioBuf.getChannelData(c);
-          for (let i = 0; i < len; i++) mono[i] += data[i] / ch;
-        }
-        loadAudioBuffer(mono, audioBuf.sampleRate, file.name);
+        const rawMono = extractActiveMono(audioBuf);
+        const norm = normalizeAudio(rawMono, 0.88, 12);
+        loadAudioBuffer(norm.samples, audioBuf.sampleRate, file.name);
       } catch (err) {
         setStatus('音频解码失败，请确认文件为常见音频格式（MP3 / WAV / M4A / OGG）。', true);
       }
@@ -1927,6 +1975,7 @@
         recordBtn.innerHTML = '● 麦克风录制旋律';
       }
       if (recStatus) recStatus.textContent = '';
+      if (micBar) micBar.style.width = '0%';
       if (tunerReadout) tunerReadout.textContent = '待机';
     }
 
@@ -1958,11 +2007,15 @@
             const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
             const arrBuf = await blob.arrayBuffer();
             const audioBuf = await ctx.decodeAudioData(arrBuf);
-            const mono = new Float32Array(audioBuf.length);
-            mono.set(audioBuf.getChannelData(0));
+            const rawMono = extractActiveMono(audioBuf);
+            // Automatically normalize quiet raw microphone recordings up to clean studio level (~-1 dB)
+            const norm = normalizeAudio(rawMono, 0.88, 24);
             const now = new Date();
             const stamp = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} 录音`;
-            loadAudioBuffer(mono, audioBuf.sampleRate, stamp);
+            loadAudioBuffer(norm.samples, audioBuf.sampleRate, stamp);
+            if (norm.gainDb >= 3 && statusBar) {
+              statusBar.textContent = (statusBar.textContent || '') + `（录音已自动增益 +${norm.gainDb} dB）`;
+            }
           } catch (e) {
             setStatus('录音解码失败，请重试或换一个浏览器。', true);
           }
@@ -2001,9 +2054,13 @@
           let sum = 0;
           for (let i = 0; i < timeBuf.length; i++) sum += timeBuf[i] * timeBuf[i];
           const rms = Math.sqrt(sum / timeBuf.length);
-          if (rms > 0.012) {
+          if (micBar) {
+            const pct = Math.min(100, Math.round(Math.sqrt(rms * 8) * 100));
+            micBar.style.width = pct + '%';
+          }
+          if (rms > 0.003) {
             const p = detectPitchYIN(timeBuf, ctx.sampleRate, {
-              threshold: 0.22,
+              threshold: 0.24,
               minFreq: activeProfile.minFreq,
               maxFreq: activeProfile.maxFreq
             });
@@ -2354,6 +2411,7 @@
       detectPitchCandidatesYIN,
       analyzeAudioSamples,
       extractMelodySkyline,
+      normalizeAudio,
       resampleTo22050,
       quantizeNotes,
       buildMeasures,

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261203-3" />
+    <link rel="stylesheet" href="styles.css?v=20261204-1" />
   </head>
   <body>
     <div class="welcome-screen" id="welcome-screen" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -280,7 +280,7 @@ state_winner = election %>%
           <div class="archive-entry-body">
             <h2>Auto Chess in Dota 2</h2>
             <p class="lead">This is a video uploaded by myself that playing Auto Chess a year ago. It is a really fun game to play and require some unique strategies in order to win against 7 other players. Enjoy the video.</p>
-            <div class="embed-box"><iframe src="//player.bilibili.com/player.html?aid=43181959&amp;cid=75707283&amp;page=1" scrolling="no" border="0" frameborder="0" allowfullscreen="true"></iframe></div>
+            <div class="embed-box"><iframe data-src="https://player.bilibili.com/player.html?aid=43181959&amp;cid=75707283&amp;page=1&amp;autoplay=0" scrolling="no" border="0" frameborder="0" allowfullscreen="true" loading="lazy"></iframe></div>
           </div>
         </article>
 
@@ -289,7 +289,7 @@ state_winner = election %>%
           <div class="archive-entry-body">
             <h2>LG Gram Youtube Video</h2>
             <p class="lead">Just one example post about a Youtuber Dave Lee's video.</p>
-            <div class="embed-box"><iframe src="https://www.youtube.com/embed/v5PEXWv--G8" frameborder="0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+            <div class="embed-box"><iframe data-src="https://www.youtube.com/embed/v5PEXWv--G8" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
           </div>
         </article>
 
@@ -1146,6 +1146,7 @@ curl -s ifconfig.me</code></pre>
               </div>
               <div class="score-live-indicators">
                 <span class="score-rec-timer" id="score-rec-status" aria-live="polite"></span>
+                <span class="score-mic-meter" id="score-mic-meter" aria-hidden="true"><b id="score-mic-bar"></b></span>
                 <span class="score-tuner-badge">实时音高：<b id="score-tuner">待机</b></span>
               </div>
             </div>
@@ -1321,11 +1322,11 @@ curl -s ifconfig.me</code></pre>
     </footer>
 
     <script src="music.config.js" defer></script>
-    <script src="router.js" defer></script>
+    <script src="router.js?v=20261203-1" defer></script>
     <script src="strengths.js" defer></script>
     <script src="emotion.js" defer></script>
     <script src="bigfive.js" defer></script>
-    <script src="score.js?v=20261203-3" defer></script>
+    <script src="score.js?v=20261203-4" defer></script>
     <script src="guestbook.js" defer></script>
     <script src="site.js" defer></script>
     <script src="motion.js" defer></script>

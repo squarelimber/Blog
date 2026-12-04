@@ -30,7 +30,17 @@
   function show(name, opts) {
     opts = opts || {};
     const route = ROUTES[name] || ROUTES.home;
-    views.forEach(v => { v.hidden = v.id !== route.view; });
+    views.forEach(v => {
+      const active = v.id === route.view;
+      v.hidden = !active;
+      v.querySelectorAll('iframe[data-src]').forEach(frame => {
+        if (active) {
+          if (frame.getAttribute('src') !== frame.dataset.src) frame.setAttribute('src', frame.dataset.src);
+        } else if (frame.hasAttribute('src')) {
+          frame.removeAttribute('src');
+        }
+      });
+    });
     if (document.body) document.body.dataset.rail = route.rail;
     document.title = route.title;
     const meta = document.querySelector('meta[name="description"]');

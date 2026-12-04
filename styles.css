@@ -393,7 +393,7 @@ h2 { font-size: 34px; line-height: 1.4; letter-spacing: -0.01em; margin-bottom: 
 .empty-note p { margin: 0; }
 
 /* elsewhere */
-.link-grid { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 640px; border-top: 1px solid rgba(232, 161, 92, 0.5); }
+.link-grid { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 28px; max-width: 640px; border-top: 1px solid rgba(232, 161, 92, 0.5); }
 .link-grid a {
   display: flex;
   justify-content: space-between;
@@ -404,7 +404,6 @@ h2 { font-size: 34px; line-height: 1.4; letter-spacing: -0.01em; margin-bottom: 
   font-size: 18px;
   transition: padding-left 0.2s;
 }
-.link-grid a:not(:nth-last-child(-n + 2)) { margin-right: 28px; }
 .link-grid a .row-idx { font-family: var(--mono); font-size: 11px; color: var(--faint); font-weight: 400; }
 .link-grid a:hover { padding-left: 8px; color: var(--amber); }
 .link-grid a:hover .row-idx { color: var(--amber); }
@@ -979,7 +978,6 @@ summary { cursor: pointer; color: var(--amber); font-family: var(--mono); font-s
   .guestbook-actions { flex-direction: column-reverse; align-items: stretch; }
   .guestbook-status { text-align: center; }
   .link-grid { grid-template-columns: 1fr; }
-  .link-grid a:not(:nth-last-child(-n + 2)) { margin-right: 0; }
   .archive-hero { padding: 70px 0 58px; }
   .archive-entry { grid-template-columns: 1fr; gap: 20px; padding: 64px 0; }
   .archive-entry h2 { font-size: 31px; }
@@ -1139,6 +1137,8 @@ body.welcome-open { overflow: hidden; }
 .score-check input { accent-color: var(--amber); width: 15px; height: 15px; }
 .score-live-indicators { display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-size: 12px; }
 .score-rec-timer { color: var(--warn); font-weight: 500; }
+.score-mic-meter { width: 56px; height: 6px; background: var(--line); display: inline-block; vertical-align: middle; overflow: hidden; border-radius: 2px; }
+.score-mic-meter b { display: block; height: 100%; width: 0%; background: var(--sage); transition: width 0.06s linear; }
 .score-tuner-badge b { color: var(--amber); font-weight: 500; }
 .score-ai-progress { margin-top: 14px; display: grid; gap: 6px; }
 .score-ai-progress-track { height: 4px; background: var(--line); overflow: hidden; }

@@ -219,6 +219,12 @@ const ready = w => new Promise(res => {
   const resampled48 = await api.resampleTo22050(new Float32Array(48000), 48000);
   check('resampleTo22050 resamples 1s 48kHz -> 22050 samples', resampled48.length === 22050);
 
+  const quietMic = makeSine(440, 0.2, 22050).map(v => v * 0.06); // ~0.036 peak
+  const normed = api.normalizeAudio(quietMic, 0.88, 24);
+  let normPeak = 0;
+  for (let i = 0; i < normed.samples.length; i++) normPeak = Math.max(normPeak, Math.abs(normed.samples[i]));
+  check('normalizeAudio boosts quiet mic to ~0.88 peak without clipping', normPeak > 0.82 && normPeak <= 0.90 && normed.gainDb >= 20);
+
   const engineSel = doc.querySelector('#score-engine-mode');
   check('engine selector defaults to ai', engineSel && engineSel.value === 'ai');
   engineSel.value = 'dsp';

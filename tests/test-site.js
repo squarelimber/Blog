@@ -85,6 +85,7 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     check('home: no decrail (rail empty)', !doc.querySelector('.site-decrail'));
     check('home view visible initially', !doc.querySelector('#view-home').hidden);
     check('other views hidden initially', doc.querySelector('#view-projects').hidden && doc.querySelector('#view-strengths').hidden && doc.querySelector('#view-post').hidden);
+    check('archive video iframes unloaded on home (no autoplay)', !doc.querySelector('#autochess iframe').hasAttribute('src'));
     check('status has <p>', !!doc.querySelector('.status p'));
 
     // idle player state
@@ -100,6 +101,8 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     w.__router.show('projects');
     check('projects view visible', !doc.querySelector('#view-projects').hidden);
     check('home hidden after nav', doc.querySelector('#view-home').hidden);
+    const biliSrc = doc.querySelector('#autochess iframe').getAttribute('src') || '';
+    check('bilibili iframe loads on projects with autoplay=0', biliSrc.indexOf('player.bilibili.com') !== -1 && biliSrc.indexOf('autoplay=0') !== -1);
     check('decrail label ARCHIVE', doc.querySelector('.site-decrail span').textContent === 'ARCHIVE');
     check('title updated', doc.title.indexOf('归档') !== -1);
     check('player element persists across views', doc.querySelector('#site-player') === playerEl);
@@ -151,6 +154,7 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
 
     w.__router.show('home');
     check('home visible after return', !doc.querySelector('#view-home').hidden);
+    check('archive video iframe unloaded after leaving projects', !doc.querySelector('#autochess iframe').hasAttribute('src'));
     check('decrail removed on home', !doc.querySelector('.site-decrail'));
 
     // hash navigation path
