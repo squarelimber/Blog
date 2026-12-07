@@ -20,7 +20,7 @@
   --sage: #7fb08a;
   --warn: #ff7a59;
   --display: "Unbounded", "Noto Serif SC", sans-serif;
-  --serif: "Noto Serif SC", Georgia, serif;
+  --serif: "Noto Serif SC", "Songti SC", "Source Han Serif SC", "STSong", Georgia, serif;
   --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 }
 /* ---------- light theme (paper / warm) ---------- */
@@ -130,6 +130,8 @@ nav a::after {
 }
 nav a:hover { color: var(--ink); }
 nav a:hover::after { right: 0; }
+nav a[aria-current="page"] { color: var(--amber); }
+nav a[aria-current="page"]::after { right: 0; }
 .header-tools { display: flex; align-items: center; gap: 16px; }
 .header-clock { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; color: var(--faint); }
 .header-clock::before { content: "● "; color: var(--amber); font-size: 8px; vertical-align: 1px; }
@@ -960,8 +962,10 @@ summary { cursor: pointer; color: var(--amber); font-family: var(--mono); font-s
 
 @media (max-width: 700px) {
   .site-header, main, footer { padding-left: 20px; padding-right: 20px; }
-  .site-header { height: 70px; flex-wrap: wrap; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
-  nav { gap: 13px; font-size: 10px; }
+  .site-header { height: auto; flex-wrap: wrap; gap: 10px 14px; padding-top: 14px; padding-bottom: 12px; }
+  nav { order: 3; width: 100%; gap: 18px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; padding-top: 4px; -webkit-overflow-scrolling: touch; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { font-size: 12px; flex-shrink: 0; }
   .header-clock { display: none; }
   .hero { min-height: 0; padding: 70px 0 0; }
   .hero-grid { grid-template-columns: 1fr; gap: 36px; }

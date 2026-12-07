@@ -28,9 +28,13 @@
       totalEl.textContent = String(msgs.length);
       listEl.innerHTML = '';
       if (!msgs.length) {
-        listEl.appendChild(emptyEl);
+        if (emptyEl) {
+          emptyEl.hidden = false;
+          listEl.appendChild(emptyEl);
+        }
         return;
       }
+      if (emptyEl) emptyEl.hidden = true;
       msgs.forEach(m => {
         const card = document.createElement('article');
         card.className = 'guestbook-card';
@@ -52,6 +56,7 @@
       });
     }
 
+    const LOAD_ERR_MSG = '留言列表暂时加载不出来，稍后再刷新试试。';
     let loading = false;
     async function load() {
       if (loading) return;
@@ -59,9 +64,12 @@
       try {
         const r = await fetch('/api/messages', { headers: { Accept: 'application/json' } });
         const j = await r.json();
-        if (j && j.ok) render(j.messages);
+        if (j && j.ok) {
+          if (statusEl.textContent === LOAD_ERR_MSG) statusEl.textContent = '';
+          render(j.messages);
+        }
       } catch (e) {
-        statusEl.textContent = '留言列表暂时加载不出来，稍后再刷新试试。';
+        statusEl.textContent = LOAD_ERR_MSG;
       } finally {
         loading = false;
       }
@@ -111,9 +119,12 @@
       if (e && e.detail && e.detail.name === viewId) load();
     });
 
+    const viewEl = document.getElementById(viewId);
+    if (viewEl && !viewEl.hidden) load();
+
     return load;
   }
 
-  mount('home-guestbook', 'view-home')();
+  mount('home-guestbook', 'view-home');
   window.__guestbookLoad = mount('guestbook', 'view-guestbook');
 })();

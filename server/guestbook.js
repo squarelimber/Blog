@@ -146,3 +146,13 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log('[guestbook] listening on :' + PORT + ' (data: ' + FILE + ')');
 });
+
+function shutdown(sig) {
+  console.log('[guestbook] received ' + sig + ', shutting down gracefully...');
+  server.close(() => {
+    Promise.resolve(writeChain).finally(() => process.exit(0));
+  });
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

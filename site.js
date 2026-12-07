@@ -115,6 +115,12 @@
       rail.querySelector('.rail-top').addEventListener('click', () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
+      document.querySelectorAll('footer a[href="#top"]').forEach(link => {
+        link.addEventListener('click', e => {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
       const bar = rail.querySelector('.rail-progress b');
       const onScroll = () => {
         const h = document.documentElement;

@@ -5,12 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="ChocoCake 的个人角落，记录音乐、技术与日常。" />
     <meta name="theme-color" content="#0b0a09" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ChocoCake" />
+    <meta property="og:title" content="ChocoCake · 个人角落" />
+    <meta property="og:description" content="ChocoCake 的个人角落，记录音乐、技术与日常。" />
+    <meta property="og:url" content="https://blog.chococake.top/" />
     <title>ChocoCake · 个人角落</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <script>try{if(localStorage.getItem('cc-theme')==='light'){document.documentElement.setAttribute('data-theme','light');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f5f0e8');}}catch(e){}</script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261204-1" />
+    <link rel="preconnect" href="https://fonts.loli.net" />
+    <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
+    <link href="https://fonts.loli.net/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=20261204-2" />
   </head>
   <body>
     <div class="welcome-screen" id="welcome-screen" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -177,10 +183,11 @@
             </form>
 
             <div class="guestbook-list-head"><span>已有 <b id="home-guestbook-total">0</b> 条留言</span><span class="guestbook-time-note">新留言在最上面</span></div>
-            <div class="guestbook-list" id="home-guestbook-list"></div>
-            <div class="guestbook-empty" id="home-guestbook-empty">
-              <span class="guestbook-empty-mark">＋</span>
-              <p>还没有留言。来当第一个的吧。</p>
+            <div class="guestbook-list" id="home-guestbook-list">
+              <div class="guestbook-empty" id="home-guestbook-empty">
+                <span class="guestbook-empty-mark">＋</span>
+                <p>还没有留言。来当第一个的吧。</p>
+              </div>
             </div>
           </div>
         </section>
@@ -255,16 +262,16 @@ state_winner = election %>%
   top_n(.,1,pct)</code></pre>
             <h3>Visualization</h3>
             <p>The following will show the map that visualizes the poverty level of each county, where the darker color of each group shows more federal poverty (above average) while the lighter color of each group represents less federal pvoerty(below average) in that region. For Trump we use the orange and blue for Hillary. As the result, we can see that Hillary has fewer ligiher color county with average lower rate of poverty compared to Trump.</p>
-            <div class="gallery two"><img src="assets/archive/election-poverty.png" alt="贫困程度可视化" /><img src="assets/archive/election-roc.png" alt="模型 ROC 曲线" /></div>
+            <div class="gallery two"><img loading="lazy" decoding="async" src="assets/archive/election-poverty.png" alt="贫困程度可视化" /><img loading="lazy" decoding="async" src="assets/archive/election-roc.png" alt="模型 ROC 曲线" /></div>
             <h3>Dimension Reduction</h3>
             <p>Using PCA for both county and sub-county data, both recentering and rescaling the dataset because the units is not the same for the dataset. Below is the plot that shows how many PCs explained 90% of the variance.</p>
-            <div class="gallery one"><img src="assets/archive/election-pc.png" alt="主成分分析图" /></div>
+            <div class="gallery one"><img loading="lazy" decoding="async" src="assets/archive/election-pc.png" alt="主成分分析图" /></div>
             <h3>Classification</h3>
             <p class="subhead">Decision Tree</p>
             <p>Pruning the tree to minimize the misclassfication error and prevent overfitting. As we can see above, the nodes reduced from 12 to 9.</p>
-            <div class="gallery two"><img src="assets/archive/election-tree-unpruned.png" alt="未剪枝决策树" /><img src="assets/archive/election-tree-pruned.png" alt="剪枝决策树" /></div>
+            <div class="gallery two"><img loading="lazy" decoding="async" src="assets/archive/election-tree-unpruned.png" alt="未剪枝决策树" /><img loading="lazy" decoding="async" src="assets/archive/election-tree-pruned.png" alt="剪枝决策树" /></div>
             <p class="subhead">Logistic Regression &amp; LASSO</p>
-            <div class="gallery two"><img src="assets/archive/election-logistic.png" alt="逻辑回归图" /><img src="assets/archive/election-lasso.png" alt="LASSO 图" /></div>
+            <div class="gallery two"><img loading="lazy" decoding="async" src="assets/archive/election-logistic.png" alt="逻辑回归图" /><img loading="lazy" decoding="async" src="assets/archive/election-lasso.png" alt="LASSO 图" /></div>
             <p class="subhead">ROC &amp; Comparison</p>
             <table class="cmp-table"><thead><tr><th>Method</th><th>train error</th><th>test error</th></tr></thead><tbody><tr><td>Decision Tree</td><td>0.06270358</td><td>0.07003257</td></tr><tr><td>Logistic Regression</td><td>0.06921824</td><td>0.06514658</td></tr><tr><td>LASSO</td><td>0.06758958</td><td>0.06677524</td></tr><tr><td>KNN</td><td>0.1172638</td><td>0.1156352</td></tr></tbody></table>
             <h3>Conclusion and Future Thoughts</h3>
@@ -300,7 +307,7 @@ state_winner = election %>%
             <p class="lead">基于美国国家选举研究（ANES）长期调查数据，观察教育程度、地区、党派与投票意愿在历届总统选举中的变化。原文以英文保留。</p>
             <h3>Background &amp; Introduction</h3>
             <p>The election in America has been through almost a century, over such a long period, things changed dramatically. Take education for example, back in the year of 1948, there's not much people who had a college degree and the system of education was not even comparable to today's system. To partially prove my point of having a huge difference in education over such a long period, here is what I've found using the survey data.</p>
-            <div class="gallery two"><img src="assets/archive/education-time.png" alt="不同教育程度的受访者变化图" /><img src="assets/archive/education-vote.png" alt="教育程度与投票倾向图" /></div>
+            <div class="gallery two"><img loading="lazy" decoding="async" src="assets/archive/education-time.png" alt="不同教育程度的受访者变化图" /><img loading="lazy" decoding="async" src="assets/archive/education-vote.png" alt="教育程度与投票倾向图" /></div>
             <p>Here we can see that the Red curve increased a lot since the year of 1952 whereas the blue curve went down, which at least represents that the survey's targets are having more people with advanced degrees. Of course, the sample won't represent the population, so the shaded area is the potential outcome within a 95% interval.</p>
             <p>To further introduce the dataset, we are using the American National Election Studies (ANES)'s the dataset. ANES are surveys of voters in the U.S. on the national scale. For each presidential election since 1948, ANES collects responses from respondents both before and after the election. The goal of ANES is to understand political behaviors using systematic surveys. ANES's data and results have been routinely used by news outlets, election campaigns, and political researchers.</p>
             <p>The Time Series Cumulative Data of ANES include answers, from respondents from different years, on selected questions that have been asked in three or more ANES' Time Series studies. A tremendous amount of effort has been put into data consolidation as variables are often named differently in different years.</p>
@@ -308,7 +315,7 @@ state_winner = election %>%
             <p><strong>1. Is there a change in how White American's high educated/low educated people vote for the party?</strong><br /><strong>2. If so, what are the potential factors of such a phenomenon?</strong></p>
             <h3>Potential Bias</h3>
             <p>Although ANES is a reliable and credible resource of data, the potential bias inevitably exists. The first is caused by the limitation of the sample size.</p>
-            <div class="gallery two"><img src="assets/archive/education-respondents.png" alt="受访者样本量图" /><img src="assets/archive/education-na.png" alt="变量 NA 缺失值图" /></div>
+            <div class="gallery two"><img loading="lazy" decoding="async" src="assets/archive/education-respondents.png" alt="受访者样本量图" /><img loading="lazy" decoding="async" src="assets/archive/education-na.png" alt="变量 NA 缺失值图" /></div>
             <p>Due to some reasons with either technical or human resources issues, each voting year has a various amount of surveyed data from the lowest 662 to the highest 5914, which would cause some boost of total invested people like what happens in 2012. Therefore, we mainly use the proportion as an interest of field to discuss in this blog to eliminate the potential bias.</p>
             <p>Another downside of the survey data is that some variables are asked nearly all the years and some are asked only a few years. This causes that each variable has at least some proportion of NA values. We can see it through the following figure by noticing how much <em>NA</em> values exist. Therefore, when handling the data, we must avoid directly using the ones with NA values, or otherwise, it would be problematic for the visualization.</p>
             <p>Before we touch on the actual data, let us think for a second, what variables could be useful when we are doing an analysis with education and the election? I'll list all the variables that going to be discussed below, and I know there could be far more factors beyond: Year, Education Level, Race, Turnout, Vote, Region, Government Spending, Care About Who Would Win.</p>
@@ -317,7 +324,7 @@ state_winner = election %>%
             <p>Now, let's focus more on the second question, which is what may cause such a trend.</p>
             <h3>Would Region be the Explanation?</h3>
             <p>As we all know, geographic influences are huge for politics in America. Each state has their own preferences when considering which political side they'll be. Maybe a citizen who grows up in a more advanced city or more educational resources would change how they vote? Let us examine the below graphs to see the answer.</p>
-            <div class="gallery two"><img src="assets/archive/education-region.png" alt="地区教育程度图" /><img src="assets/archive/education-party.png" alt="党派投票倾向图" /></div>
+            <div class="gallery two"><img loading="lazy" decoding="async" src="assets/archive/education-region.png" alt="地区教育程度图" /><img loading="lazy" decoding="async" src="assets/archive/education-party.png" alt="党派投票倾向图" /></div>
             <p>From this graph, although each relative region has a growth of education level, the obvious huge growth is from Northeast and Southeast, which makes a lot of sense as the famous ivy league school is mostly located in the Northeast and the Universities in California are also with high reputations. The much better resources seem to lead to more growth in the number of highly educated people. But does the geological differences really cause the shift of voting behaviors? Let's take a more deep down look inside.</p>
             <p>From the above graphs, there are clearly not too many differences over time compared to the figure where we answer the first question. We can see the relative voting preferences are all around 0.5 and even though Northeast and Southeast have a greater chance of education, there can't conclude anything about their behavior is caused by that specifically. Therefore, the region may not be such a crucial factor in the influences.</p>
             <h3>Could it be more people not willing to vote?</h3>
@@ -326,7 +333,7 @@ state_winner = election %>%
             <p>This might explain the reason that causes the differences in voting behaviors happening nowadays. The higher level of education, the more likely they want to get more support like welfare from the government. But it won't explain the low level's attitudes' shift as they don't much even care about how much money the government spends. Since the Democrats party now provides much more attention to the tuition and support of universities, these relatively higher educated people would rather support Democrats instead of Republicans.</p>
             <h3>Do different educated level people really care who would win?</h3>
             <p>Now for the final variable that we're going to illustrate, we check whether or not the voting is pointless after all. Because that proportion of change may happen simply cause they don't even care which parties win, especially for the low educated ones. All the graphs above have a similar shape which tells that people indeed start to care more about the election of who's gonna win, which kinds of explaining why for the group of 8 grades or lower people may start to thinking differently compared to a half-century before. But the rate of don't care is still very high compared to the advanced degree group.</p>
-            <div class="gallery three"><img src="assets/archive/education-turnout.png" alt="投票率图表" /><img src="assets/archive/education-spending.png" alt="政府支出图表" /><img src="assets/archive/education-care.png" alt="选举关注度图表" /></div>
+            <div class="gallery three"><img loading="lazy" decoding="async" src="assets/archive/education-turnout.png" alt="投票率图表" /><img loading="lazy" decoding="async" src="assets/archive/education-spending.png" alt="政府支出图表" /><img loading="lazy" decoding="async" src="assets/archive/education-care.png" alt="选举关注度图表" /></div>
             <h3>Conclusion</h3>
             <p>In conclusion, for the first question we've listed, the answer is a convincingly yes because of the proportion shifting as time goes on. But for the second question, due to the limitation of time and length of the blog, we simply can't list all the factors (like income, etc.) to discuss and draw the graph with it, even though it is highly possible to be one of the reason. However, we managed to draw a few conclusions like the geological difference may not be the reason, and the concerns about who would win and how much of the government willing to pay for supporting education may be the answer to the second question.</p>
             <h3>Reflection</h3>
@@ -339,7 +346,7 @@ state_winner = election %>%
           <div class="section-label"><span class="section-index">06</span>PERSONAL NOTE · 2020.11</div>
           <div class="archive-entry-body">
             <h2>My First PC Build!</h2>
-            <div class="pc-story"><img src="assets/archive/first-pc.jpg" alt="第一次自己组装的电脑" /><div><p class="lead">A long time ago, I dreamed to build a PC completely by myself. The eager of wanting a high performance PC is just my motivation and keep me thinking about that. Nevertheless, I am not able to do so for such a long time due to the limitation of space and time. And of course, my wallet.</p><p>Therefore, I came with this budget build for now and it did work! The hardware at first seems having some trouble of outputing signals to the monitor, and I thought it might be some malfunction of CPU or Mobo. Well, it turns out that the problem is that AMD cpu lacks of integrated graphic cards and my HDMI cable is connected to the motherboard io not the graphic cards.</p><p>I's so excited when I figure out this problem by searching through the web and try if it works for me cause I really start to thinking return those hardwares back.</p></div></div>
+            <div class="pc-story"><img loading="lazy" decoding="async" src="assets/archive/first-pc.jpg" alt="第一次自己组装的电脑" /><div><p class="lead">A long time ago, I dreamed to build a PC completely by myself. The eager of wanting a high performance PC is just my motivation and keep me thinking about that. Nevertheless, I am not able to do so for such a long time due to the limitation of space and time. And of course, my wallet.</p><p>Therefore, I came with this budget build for now and it did work! The hardware at first seems having some trouble of outputing signals to the monitor, and I thought it might be some malfunction of CPU or Mobo. Well, it turns out that the problem is that AMD cpu lacks of integrated graphic cards and my HDMI cable is connected to the motherboard io not the graphic cards.</p><p>I's so excited when I figure out this problem by searching through the web and try if it works for me cause I really start to thinking return those hardwares back.</p></div></div>
           </div>
         </article>
       </div>
@@ -606,7 +613,7 @@ mysql -u root -p</code></pre>
             <p>从音乐服务开始，慢慢把喜欢的工具和想法也搬进来。如果这里有你感兴趣的东西，或者发现哪里不对劲，欢迎在<em>首页底部留言板</em>留个言。</p>
           </section>
 
-          <footer class="post-footer"><p>参考：<a href="https://dev.mysql.com/doc/mysql-windows-excerpt/8.0/en/resetting-permissions-windows.html" target="_blank" rel="noreferrer">MySQL 官方文档：在 Windows 上重置 root 密码</a></p><a href="#/home">← 返回文章列表</a></footer>
+          <footer class="post-footer"><p>参考：<a href="https://dev.mysql.com/doc/mysql-windows-excerpt/8.0/en/resetting-permissions-windows.html" target="_blank" rel="noreferrer">MySQL 官方文档：在 Windows 上重置 root 密码</a></p><a href="#notes">← 返回文章列表</a></footer>
         </article>
       </div>
 
@@ -625,7 +632,7 @@ mysql -u root -p</code></pre>
             <p>从音乐服务开始，慢慢把喜欢的工具和想法也搬进来。如果这里有你感兴趣的东西，或者发现哪里不对劲，欢迎在<a href="#/guestbook">留言板</a>留个言。</p>
           </section>
 
-          <footer class="post-footer"><a href="#/home">← 返回文章列表</a></footer>
+          <footer class="post-footer"><a href="#notes">← 返回文章列表</a></footer>
         </article>
       </div>
 
@@ -682,7 +689,7 @@ mysql -u root -p</code></pre>
             <p>接下来想补的：交易流水 UI 的打磨、更多资产类型、移动端本地通知，以及把规则引擎的提醒做得更细。</p>
           </section>
 
-          <footer class="post-footer"><p>项目：<a href="https://github.com/squarelimber/asset-tracker" target="_blank" rel="noreferrer">squarelimber/asset-tracker</a></p><a href="#/home">← 返回文章列表</a></footer>
+          <footer class="post-footer"><p>项目：<a href="https://github.com/squarelimber/asset-tracker" target="_blank" rel="noreferrer">squarelimber/asset-tracker</a></p><a href="#notes">← 返回文章列表</a></footer>
         </article>
         <aside class="post-callout"><strong>免责声明</strong><p>本文仅记录个人项目的设计与实现，不构成任何投资建议。行情数据来自第三方免费接口，可能存在延迟或误差。</p></aside>
       </div>
@@ -939,7 +946,7 @@ Read-Host "Press Enter to exit"</code></pre>
             <p>值得单独说明的是：这篇文章从踩坑记录整理、分节起草，到 PowerShell 启动脚本、OpenCode 配置和站点测试，都是由跑在本机 24GB 显存上的 Qwen3.8-27B Q4_K_M 通过 OpenCode 完成的——llama.cpp 负责推理，OpenCode 作为 Coding Agent 驱动读文件、写代码、跑 <code>npm test</code>。全文基于真实部署记录，未验证的部分也都如实标注。换句话说，这篇文章既是攻略，也是这套“本地模型写博客”工作流的现场演示，文中配置可以直接拿来复现。</p>
           </section>
 
-          <footer class="post-footer"><p>参考：<a href="https://huggingface.co/unsloth/Qwen3.8-27B-GGUF" target="_blank" rel="noreferrer">unsloth/Qwen3.8-27B-GGUF</a> · <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noreferrer">llama.cpp</a> · <a href="https://opencode.ai" target="_blank" rel="noreferrer">OpenCode</a></p><a href="#/home">← 返回文章列表</a></footer>
+          <footer class="post-footer"><p>参考：<a href="https://huggingface.co/unsloth/Qwen3.8-27B-GGUF" target="_blank" rel="noreferrer">unsloth/Qwen3.8-27B-GGUF</a> · <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noreferrer">llama.cpp</a> · <a href="https://opencode.ai" target="_blank" rel="noreferrer">OpenCode</a></p><a href="#notes">← 返回文章列表</a></footer>
         </article>
       </div>
 
@@ -1063,7 +1070,7 @@ awk 'NR&gt;2 &amp;&amp; NF&gt;=6 {print $6}' /app/data/yt_cookies.txt | sort -u
 curl -s ifconfig.me</code></pre>
           </section>
 
-          <footer class="post-footer"><p>项目：<a href="https://github.com/squarelimber/netease-navidrome-sync" target="_blank" rel="noreferrer">squarelimber/netease-navidrome-sync</a> · 参考：yt-dlp Wiki（Exporting YouTube cookies / PO Token Guide / FAQ）</p><a href="#/home">← 返回文章列表</a></footer>
+          <footer class="post-footer"><p>项目：<a href="https://github.com/squarelimber/netease-navidrome-sync" target="_blank" rel="noreferrer">squarelimber/netease-navidrome-sync</a> · 参考：yt-dlp Wiki（Exporting YouTube cookies / PO Token Guide / FAQ）</p><a href="#notes">← 返回文章列表</a></footer>
         </article>
       </div>
 
@@ -1322,13 +1329,9 @@ curl -s ifconfig.me</code></pre>
     </footer>
 
     <script src="music.config.js" defer></script>
-    <script src="router.js?v=20261203-1" defer></script>
-    <script src="strengths.js" defer></script>
-    <script src="emotion.js" defer></script>
-    <script src="bigfive.js" defer></script>
-    <script src="score.js?v=20261203-4" defer></script>
-    <script src="guestbook.js" defer></script>
-    <script src="site.js" defer></script>
+    <script src="router.js?v=20261204-1" defer></script>
+    <script src="guestbook.js?v=20261204-1" defer></script>
+    <script src="site.js?v=20261204-1" defer></script>
     <script src="motion.js" defer></script>
     <script src="article.js?v=20261103-3" defer></script>
     <script src="welcome.js?v=20261103-4" defer></script>

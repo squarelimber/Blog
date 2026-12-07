@@ -86,6 +86,9 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     check('home view visible initially', !doc.querySelector('#view-home').hidden);
     check('other views hidden initially', doc.querySelector('#view-projects').hidden && doc.querySelector('#view-strengths').hidden && doc.querySelector('#view-post').hidden);
     check('archive video iframes unloaded on home (no autoplay)', !doc.querySelector('#autochess iframe').hasAttribute('src'));
+    check('favicon link present and file exists', !!doc.querySelector('link[rel="icon"][href="favicon.svg"]') && fs.existsSync(path.join(BLOG, 'favicon.svg')));
+    check('all archive images have loading=lazy', Array.from(doc.querySelectorAll('#view-projects img')).every(img => img.getAttribute('loading') === 'lazy'));
+    check('home guestbook hides empty state when messages exist', !doc.querySelector('#view-home #home-guestbook-empty') && doc.querySelectorAll('#home-guestbook-list .guestbook-card').length === 2);
     check('status has <p>', !!doc.querySelector('.status p'));
 
     // idle player state
@@ -101,6 +104,7 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     w.__router.show('projects');
     check('projects view visible', !doc.querySelector('#view-projects').hidden);
     check('home hidden after nav', doc.querySelector('#view-home').hidden);
+    check('active nav highlights projects', doc.querySelector('nav a[href="#/projects"]').getAttribute('aria-current') === 'page');
     const biliSrc = doc.querySelector('#autochess iframe').getAttribute('src') || '';
     check('bilibili iframe loads on projects with autoplay=0', biliSrc.indexOf('player.bilibili.com') !== -1 && biliSrc.indexOf('autoplay=0') !== -1);
     check('decrail label ARCHIVE', doc.querySelector('.site-decrail span').textContent === 'ARCHIVE');
@@ -125,6 +129,11 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     check('qwen title updated', doc.title.indexOf('Qwen3.8-27B') !== -1);
     check('qwen decrail label', doc.querySelector('.site-decrail span').textContent === 'TECH NOTE');
     check('home note-card links to qwen', doc.querySelector('a[href="#/qwen"]') !== null);
+    // clicking footer back-to-top on sub-view should NOT kick user back to home
+    const footerTopEv = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+    doc.querySelector('footer a[href="#top"]').dispatchEvent(footerTopEv);
+    check('footer back-to-top prevents hash jump on sub-view', footerTopEv.defaultPrevented && !doc.querySelector('#view-qwen').hidden);
+    check('article return link targets #notes', doc.querySelector('#view-qwen .post-footer a[href="#notes"]') !== null);
 
     w.__router.show('ytdlp');
     check('ytdlp view visible', !doc.querySelector('#view-ytdlp').hidden);
@@ -154,8 +163,15 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
 
     w.__router.show('home');
     check('home visible after return', !doc.querySelector('#view-home').hidden);
+    check('active nav cleared on home', doc.querySelectorAll('nav a[aria-current="page"]').length === 0);
     check('archive video iframe unloaded after leaving projects', !doc.querySelector('#autochess iframe').hasAttribute('src'));
     check('decrail removed on home', !doc.querySelector('.site-decrail'));
+
+    // route-based lazy module loading (score.js is not preloaded in test-site.js)
+    w.__router.show('score');
+    check('lazy route injects score.js script tag on demand', !!doc.querySelector('script[data-route-module="score"]'));
+    check('active nav highlights score', doc.querySelector('nav a[href="#/score"]').getAttribute('aria-current') === 'page');
+    w.__router.show('home');
 
     // hash navigation path
     w.location.hash = '#/projects';

@@ -1,6 +1,14 @@
 http://{$DOMAIN:localhost} {
-	root * /usr/share/caddy
-	file_server
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# Block hidden files (.env, .git, etc.) and non-public server/dev/config files
+	@blocked path /.* /.*/* /server /server/* /tests /tests/* /node_modules /node_modules/* /design-preview /design-preview/* /guestbook /guestbook/* /docker-compose.yml /Caddyfile /package.json /package-lock.json /deploy-asset.ps1 /README.md
+	respond @blocked 404
 
 	@music path /music /music/*
 	handle @music {
@@ -12,4 +20,18 @@ http://{$DOMAIN:localhost} {
 	handle @api {
 		reverse_proxy {$GUESTBOOK_UPSTREAM:guestbook:3999}
 	}
+
+	@html path / /*.html
+	header @html Cache-Control "no-cache"
+
+	@immutable {
+		path /assets/* /favicon.svg
+	}
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	@versioned query v=*
+	header @versioned Cache-Control "public, max-age=31536000, immutable"
+
+	root * /usr/share/caddy
+	file_server
 }
