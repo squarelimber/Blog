@@ -3,10 +3,11 @@
   const ROUTES = {
     home: { view: 'view-home', title: 'ChocoCake · 个人角落', desc: 'ChocoCake 的个人角落，记录音乐、技术与日常。', rail: '', nav: '' },
     projects: { view: 'view-projects', title: '归档 · ChocoCake', desc: 'ChocoCake 的旧项目与文章归档。', rail: 'ARCHIVE', nav: '#/projects' },
-    tests: { view: 'view-tests', title: '自我测评 · ChocoCake', desc: '优势测评、情感依恋测试与大五人格测试。', rail: 'ASSESSMENTS', nav: '#/tests' },
+    tests: { view: 'view-tests', title: '自我测评 · ChocoCake', desc: '优势测评、情感依恋测试、大五人格测试与 40 分钟综合认知与智力测评。', rail: 'ASSESSMENTS', nav: '#/tests' },
     strengths: { view: 'view-strengths', title: '个人优势画像 · ChocoCake', desc: 'ChocoCake 的个人优势画像测评。', rail: 'STRENGTH PROFILE', nav: '#/tests' },
     emotion: { view: 'view-emotion', title: '情感依恋测试 · ChocoCake', desc: '基于成人依恋理论的依恋类型测试。', rail: 'ATTACHMENT TEST', nav: '#/tests' },
     bigfive: { view: 'view-bigfive', title: '大五人格测试 · ChocoCake', desc: '基于 OCEAN 模型的五维性格画像测试。', rail: 'BIG FIVE', nav: '#/tests' },
+    iq: { view: 'view-iq', title: '综合认知与智力测评 · ChocoCake', desc: '40 分钟 45 题四维客观认知测评（流体图形矩阵、视觉空间、定量数理、形式演绎），含参考智商区间估算与逐题解析。', rail: 'COGNITIVE IQ', nav: '#/tests' },
     tech: { view: 'view-post', title: '在 Windows 上重置 MySQL root 密码 | ChocoCake', desc: '在 Windows 上使用 --init-file 安全重置 MySQL root 密码。', rail: 'TECH NOTE', nav: '#notes' },
     welcome: { view: 'view-welcome', title: '欢迎来到我的小角落 | ChocoCake', desc: '这个小站的第一条笔记：一间安静、随时可以回来的房间。', rail: 'FIRST NOTE', nav: '#notes' },
     asset: { view: 'view-asset', title: '自建一个本地优先的资产追踪 App | ChocoCake', desc: '本地优先的资产追踪 App：Flutter + Drift，数据只在本地。', rail: 'PROJECT NOTE', nav: '#notes' },
@@ -21,6 +22,7 @@
     strengths: { global: '__strengths', src: 'strengths.js?v=20261204-1' },
     emotion: { global: '__emotion', src: 'emotion.js?v=20261204-1' },
     bigfive: { global: '__bigfive', src: 'bigfive.js?v=20261204-1' },
+    iq: { global: '__iq', src: 'iq.js?v=20261207-3' },
     score: { global: '__score', src: 'score.js?v=20261204-1' }
   };
   const loadingModules = new Set();

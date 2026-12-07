@@ -72,7 +72,7 @@ const ready = w => new Promise(res => {
     await ready(w);
     const doc = w.document;
     w.__router.show('tests');
-    check('hub has 3 cards', doc.querySelectorAll('#view-tests .note-card').length === 3);
+    check('hub has 4 cards', doc.querySelectorAll('#view-tests .note-card').length === 4);
     check('hub card link to bigfive', !!doc.querySelector('#view-tests a[href="#/bigfive"]'));
     check('nav links to hub', !!doc.querySelector('nav a[href="#/tests"]'));
     w.close && w.close();

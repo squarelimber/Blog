@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.loli.net" />
     <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
     <link href="https://fonts.loli.net/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261207-1" />
+    <link rel="stylesheet" href="styles.css?v=20261207-4" />
   </head>
   <body>
     <div class="welcome-screen" id="welcome-screen" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -355,8 +355,8 @@ state_winner = election %>%
         <section class="archive-hero">
           <a class="post-back" href="#/home">← 返回首页</a>
           <p class="eyebrow"><span class="onair-dot"></span>ASSESSMENTS · SELF EXPLORATION</p>
-          <h1>三份测评，<br />更了解自己。</h1>
-          <p>优势测评看才干，情感依恋测试看关系模式，大五人格测试看性格画像。结果仅保存在本机，可随时重测。</p>
+          <h1>四份测评，<br />更了解自己。</h1>
+          <p>优势测评看才干，情感依恋测试看关系模式，大五人格测试看性格画像，综合认知与智力测评则通过四维客观题评估推理结构。所有结果仅保存在本机，可随时重测。</p>
         </section>
         <div class="test-cards">
           <article class="note-card">
@@ -376,6 +376,12 @@ state_winner = election %>%
             <h3>大五人格测试</h3>
             <p>50 个陈述，约 10–12 分钟，测出开放性、尽责性、外向性、宜人性与神经质五维画像，含维度组合解读与适合你的工作环境建议。</p>
             <a href="#/bigfive">进入测评 <span>↗</span></a>
+          </article>
+          <article class="note-card">
+            <p class="note-meta">COGNITIVE IQ · 45 ITEMS · 40 MIN</p>
+            <h3>综合认知与智力测评</h3>
+            <p>45 道原创客观题，标准限时 40 分钟，涵盖流体图形矩阵、视觉空间操作、定量数理与形式演绎四维能力，附参考智商区间估算、正态分布定位与全题解析。</p>
+            <a href="#/iq">进入测评 <span>↗</span></a>
           </article>
         </div>
       </div>
@@ -532,6 +538,131 @@ state_winner = election %>%
           <p class="report-disclaimer" id="bigfive-disclaimer"></p>
 
           <div class="result-actions"><button class="text-button" id="bigfive-restart" type="button">重新测评</button><button class="primary-button" id="bigfive-print" type="button">保存 / 打印报告 <span>↗</span></button></div>
+        </section>
+      </div>
+
+      <div class="view assessment-main" id="view-iq" hidden>
+        <section class="assessment-intro" id="iq-intro">
+          <a class="post-back" href="#/tests">← 返回测评列表</a>
+          <p class="eyebrow"><span class="onair-dot"></span>COMPREHENSIVE COGNITIVE ASSESSMENT · 45 ITEMS · 40 MIN</p>
+          <h1>高阶四维推理，<br />一屏专注的深度测验。</h1>
+          <p>参照 CHC 智力理论与瑞文高阶矩阵（APM Set II）/ 韦氏多维范式原创设计，包含 <strong>Gf 流体图形矩阵（15 题）</strong>、<strong>Gv 三维空间操作（10 题）</strong>、<strong>Gq 定量数理逻辑（10 题）</strong> 与 <strong>RG 形式演绎逻辑（10 题）</strong>。整体难度偏高（L3–L5 占比超 60%，并在第 15 题与第 45 题设有 <strong>2 道无提示 L5 压轴题</strong>），每次新开测评自动启用<strong>动态参数生成 + 跨次防重抽题策略</strong>，避免重测背题。</p>
+          <div class="assessment-facts"><span>标准限时 40 分钟</span><span>45 题 · 81 类题库 · 含 2 道 L5 压轴</span><span>桌面一屏免滚 · 支持快捷键</span></div>
+          <div class="iq-pool-bar">
+            <span id="iq-pool-note">动态防重题库已就绪</span>
+            <button type="button" class="iq-link-btn" id="iq-clear-history">清空已做题记录</button>
+          </div>
+          <div class="iq-setup-grid">
+            <div class="assess-name">
+              <span>报告署名（可不填，默认“匿名”）</span>
+              <input id="iq-name" type="text" maxlength="20" placeholder="将显示在报告顶部" autocomplete="nickname" />
+            </div>
+            <div class="assess-name">
+              <span>计时模式</span>
+              <select id="iq-mode" aria-label="计时模式">
+                <option value="timed">标准 40 分钟限时（推荐，更接近真实施测）</option>
+                <option value="practice">不限时练习模式（从容探索，无倒计时压力）</option>
+              </select>
+            </div>
+          </div>
+          <button class="primary-button" id="iq-start" type="button">开始测评 <span>→</span></button>
+          <p class="assessment-note">请找一段不被打扰的 40 分钟独立作答（不借助计算器或搜索）；作答页采用单屏左右分栏设计，支持键盘 A–F / 1–6 选答、← → 切题与 M 标疑。本测评为自我参考工具，不替代临床标准化智力评估。</p>
+        </section>
+
+        <section class="assessment-test iq-cockpit" id="iq-test" hidden aria-live="polite">
+          <div class="iq-topbar">
+            <div class="iq-topbar-left">
+              <span class="iq-progress-txt" id="iq-progress">第 1 / 45 题 · 已答 0</span>
+              <span class="iq-part-badge" id="iq-part-badge">Gf · 流体图形推理 · L1</span>
+            </div>
+            <div class="iq-topbar-right">
+              <button type="button" class="iq-flag-btn" id="iq-flag">⚐ 标疑</button>
+              <span class="iq-timer" id="iq-timer">剩余 40:00</span>
+              <button type="button" class="iq-submit-btn" id="iq-submit">交卷出报告</button>
+            </div>
+          </div>
+          <div class="progress-track iq-progress-track"><span id="iq-progress-bar"></span></div>
+
+          <div class="iq-workspace">
+            <div class="iq-stage">
+              <div class="question-card iq-question-card">
+                <h2 class="iq-q-prompt" id="iq-q-prompt"></h2>
+                <div class="iq-qa-body" id="iq-qa-body">
+                  <div class="iq-stimulus" id="iq-q-stimulus"></div>
+                  <div class="iq-options" id="iq-q-options"></div>
+                </div>
+              </div>
+              <div class="test-actions iq-test-actions">
+                <button class="text-button" id="iq-prev" type="button" disabled>← 上一题</button>
+                <span class="iq-kbd-hint">快捷键：A–F / 1–6 选答 · ← → 切题 · M 标疑</span>
+                <button class="primary-button" id="iq-next" type="button">下一题 <span>→</span></button>
+              </div>
+            </div>
+
+            <aside class="iq-sidebar" aria-label="题号导航">
+              <div class="iq-sidebar-head">
+                <span class="iq-sidebar-title">题号卡</span>
+                <span class="iq-legend"><i><b class="is-ans"></b>已答</i><i><b class="is-flg"></b>标疑</i></span>
+              </div>
+              <div class="iq-nav-grid" id="iq-nav-grid" role="navigation" aria-label="45 题快速跳转"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="assessment-results" id="iq-results" hidden>
+          <header class="report-header">
+            <p class="eyebrow">YOUR COGNITIVE ASSESSMENT REPORT</p>
+            <h1>你的综合认知与智力参考报告</h1>
+            <p class="report-meta" id="iq-report-meta"></p>
+
+            <div class="iq-band-card">
+              <p class="iq-band-label">ESTIMATED IQ REFERENCE BAND · SD = 15</p>
+              <p class="iq-band-value" id="iq-band-value">100 – 110</p>
+              <p class="iq-band-sub" id="iq-band-sub"></p>
+            </div>
+
+            <p class="results-summary" id="iq-summary"></p>
+            <div class="iq-bell-wrap" id="iq-bell-wrap"></div>
+          </header>
+
+          <section class="report-block">
+            <p class="section-label">FOUR COGNITIVE DOMAINS</p>
+            <h2>四维认知能力剖面</h2>
+            <div class="dimension-bars" id="iq-dims"></div>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">DIFFICULTY TIER BREAKDOWN</p>
+            <h2>五级难度梯度表现（L1–L5）</h2>
+            <div class="dimension-bars" id="iq-tiers"></div>
+          </section>
+
+          <section class="report-block">
+            <p class="section-label">COGNITIVE STYLE</p>
+            <h2>认知风格与维度解读</h2>
+            <div class="report-copy" id="iq-style"></div>
+          </section>
+
+          <section class="report-block iq-review-block">
+            <div class="iq-review-toolbar">
+              <div>
+                <p class="section-label">FULL SOLUTION REVIEW</p>
+                <h2>45 题逐题复盘与规律解析</h2>
+              </div>
+              <label class="iq-filter-toggle">
+                <input type="checkbox" id="iq-review-wrong-only" />
+                <span>仅看错题与未答题</span>
+              </label>
+            </div>
+            <div class="iq-review-list" id="iq-review-list"></div>
+          </section>
+
+          <p class="report-disclaimer" id="iq-disclaimer"></p>
+
+          <div class="result-actions">
+            <button class="text-button" id="iq-restart" type="button">重新测评</button>
+            <button class="primary-button" id="iq-print" type="button">保存 / 打印报告 <span>↗</span></button>
+          </div>
         </section>
       </div>
 
@@ -1329,7 +1460,7 @@ curl -s ifconfig.me</code></pre>
     </footer>
 
     <script src="music.config.js" defer></script>
-    <script src="router.js?v=20261207-1" defer></script>
+    <script src="router.js?v=20261207-4" defer></script>
     <script src="guestbook.js?v=20261204-1" defer></script>
     <script src="site.js?v=20261207-1" defer></script>
     <script src="motion.js" defer></script>

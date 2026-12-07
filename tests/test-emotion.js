@@ -74,7 +74,7 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     check('hub view hidden initially', doc.querySelector('#view-tests').hidden);
     w.__router.show('tests');
     check('hub view visible', !doc.querySelector('#view-tests').hidden);
-    check('hub has 3 cards', doc.querySelectorAll('#view-tests .note-card').length === 3);
+    check('hub has 4 cards', doc.querySelectorAll('#view-tests .note-card').length === 4);
     check('hub card links', !!doc.querySelector('#view-tests a[href="#/strengths"]') && !!doc.querySelector('#view-tests a[href="#/emotion"]'));
     check('nav links to hub', !!doc.querySelector('nav a[href="#/tests"]'));
     w.close && w.close();
