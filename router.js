@@ -7,11 +7,11 @@
     strengths: { view: 'view-strengths', title: '个人优势画像 · ChocoCake', desc: 'ChocoCake 的个人优势画像测评。', rail: 'STRENGTH PROFILE', nav: '#/tests' },
     emotion: { view: 'view-emotion', title: '情感依恋测试 · ChocoCake', desc: '基于成人依恋理论的依恋类型测试。', rail: 'ATTACHMENT TEST', nav: '#/tests' },
     bigfive: { view: 'view-bigfive', title: '大五人格测试 · ChocoCake', desc: '基于 OCEAN 模型的五维性格画像测试。', rail: 'BIG FIVE', nav: '#/tests' },
-    tech: { view: 'view-post', title: '在 Windows 上重置 MySQL root 密码 | ChocoCake', desc: '在 Windows 上使用 --init-file 安全重置 MySQL root 密码。', rail: 'TECH NOTE', nav: '' },
-    welcome: { view: 'view-welcome', title: '欢迎来到我的小角落 | ChocoCake', desc: '这个小站的第一条笔记：一间安静、随时可以回来的房间。', rail: 'FIRST NOTE', nav: '' },
-    asset: { view: 'view-asset', title: '自建一个本地优先的资产追踪 App | ChocoCake', desc: '本地优先的资产追踪 App：Flutter + Drift，数据只在本地。', rail: 'PROJECT NOTE', nav: '' },
-    qwen: { view: 'view-qwen', title: 'Qwen3.8-27B 本地部署与 OpenCode 实战优化 | ChocoCake', desc: '24GB 显存下 llama.cpp、MTP、推理与上下文调优完整记录。', rail: 'TECH NOTE', nav: '' },
-    ytdlp: { view: 'view-ytdlp', title: 'yt-dlp 下载 YouTube 403 踩坑全记录 | ChocoCake', desc: 'YouTube 403 排查：根因是缺少登录 Cookie。', rail: 'TECH NOTE', nav: '' },
+    tech: { view: 'view-post', title: '在 Windows 上重置 MySQL root 密码 | ChocoCake', desc: '在 Windows 上使用 --init-file 安全重置 MySQL root 密码。', rail: 'TECH NOTE', nav: '#notes' },
+    welcome: { view: 'view-welcome', title: '欢迎来到我的小角落 | ChocoCake', desc: '这个小站的第一条笔记：一间安静、随时可以回来的房间。', rail: 'FIRST NOTE', nav: '#notes' },
+    asset: { view: 'view-asset', title: '自建一个本地优先的资产追踪 App | ChocoCake', desc: '本地优先的资产追踪 App：Flutter + Drift，数据只在本地。', rail: 'PROJECT NOTE', nav: '#notes' },
+    qwen: { view: 'view-qwen', title: 'Qwen3.8-27B 本地部署与 OpenCode 实战优化 | ChocoCake', desc: '24GB 显存下 llama.cpp、MTP、推理与上下文调优完整记录。', rail: 'TECH NOTE', nav: '#notes' },
+    ytdlp: { view: 'view-ytdlp', title: 'yt-dlp 下载 YouTube 403 踩坑全记录 | ChocoCake', desc: 'YouTube 403 排查：根因是缺少登录 Cookie。', rail: 'TECH NOTE', nav: '#notes' },
     score: { view: 'view-score', title: '旋律转谱 · ChocoCake', desc: '录音或上传音频，在浏览器本地生成可移调、可试听、可打印的高音五线谱。', rail: 'SCORE STUDIO', nav: '#/score' },
     guestbook: { view: 'view-guestbook', title: '留言板 · ChocoCake', desc: 'ChocoCake 小站的留言板。', rail: 'GUESTBOOK', nav: '#/guestbook' }
   };
@@ -41,7 +41,6 @@
   }
 
   const views = Array.from(document.querySelectorAll('.view'));
-  const navLinks = Array.from(document.querySelectorAll('.site-header nav a'));
 
   function parseHash() {
     const h = window.location.hash || '';
@@ -68,9 +67,13 @@
         }
       });
     });
-    navLinks.forEach(a => {
-      if (route.nav && a.getAttribute('href') === route.nav) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
+    document.querySelectorAll('.site-header nav a').forEach(a => {
+      if (route.nav && a.getAttribute('href') === route.nav) {
+        a.setAttribute('aria-current', 'page');
+      } else {
+        a.removeAttribute('aria-current');
+        if (document.activeElement === a && a.blur) a.blur();
+      }
     });
     if (document.body) document.body.dataset.rail = route.rail;
     document.title = route.title;
@@ -97,10 +100,12 @@
     window.location.hash = '/' + name;
   }
 
-  window.addEventListener('hashchange', () => {
+  function syncFromHash() {
     const p = parseHash();
     show(p.name, { anchor: p.anchor });
-  });
+  }
+  window.addEventListener('hashchange', syncFromHash);
+  window.addEventListener('popstate', syncFromHash);
 
   window.__router = { show, navigate, parseHash, ROUTES, LAZY_MODULES };
 

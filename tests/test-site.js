@@ -16,7 +16,7 @@ function loadSPA(cfgOverrides) {
     .replace(/<script src="guestbook\.js" defer><\/script>/g, '')
     .replace(/<script src="site\.js" defer><\/script>/g, '');
   const cfg = Object.assign({ username: '', password: '', base: '/music', pollInterval: 30000, fallback: { title: 'Demo', artist: 'PD', src: '/assets/music/demo.mp3', cover: '' } }, cfgOverrides || {});
-  const files = ['music.config.js', 'router.js', 'strengths.js', 'guestbook.js', 'site.js'];
+  const files = ['music.config.js', 'router.js', 'strengths.js', 'guestbook.js', 'site.js', 'article.js'];
   const body = files.map(f => {
     let s = '<script>' + fs.readFileSync(path.join(BLOG, f), 'utf8') + '</script>';
     if (f === 'music.config.js') s += '<script>window.MUSIC_CONFIG = ' + JSON.stringify(cfg) + ';</script>';
@@ -95,6 +95,12 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     check('player idle label', doc.querySelector('.player-title').textContent === '暂无播放');
     check('player visible when online', !doc.querySelector('#site-player').hidden);
 
+    // player collapse & expand
+    doc.querySelector('#player-collapse').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    check('player collapses on collapse click', doc.querySelector('#site-player').classList.contains('is-collapsed'));
+    doc.querySelector('#player-disc').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    check('player expands on disc click when collapsed', !doc.querySelector('#site-player').classList.contains('is-collapsed'));
+
     // play -> random song
     doc.querySelector('#player-play').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     await tick(30);
@@ -134,6 +140,8 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms));
     doc.querySelector('footer a[href="#top"]').dispatchEvent(footerTopEv);
     check('footer back-to-top prevents hash jump on sub-view', footerTopEv.defaultPrevented && !doc.querySelector('#view-qwen').hidden);
     check('article return link targets #notes', doc.querySelector('#view-qwen .post-footer a[href="#notes"]') !== null);
+    check('active nav highlights #notes on article', doc.querySelector('nav a[href="#notes"]').getAttribute('aria-current') === 'page');
+    check('article TOC inserts space between index and title', /^01\s+\S/.test(doc.querySelector('#view-qwen .post-toc ol li a').textContent));
 
     w.__router.show('ytdlp');
     check('ytdlp view visible', !doc.querySelector('#view-ytdlp').hidden);

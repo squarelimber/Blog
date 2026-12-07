@@ -145,6 +145,7 @@
       + '<div class="player-actions">'
       + '<button type="button" class="player-btn" id="player-play" aria-label="播放/暂停">▶</button>'
       + '<button type="button" class="player-btn" id="player-next" aria-label="下一首">⏭</button>'
+      + '<button type="button" class="player-btn" id="player-collapse" aria-label="收起播放器" title="收起播放器">−</button>'
       + '</div>'
       + '<audio id="player-audio" preload="none"></audio>';
     document.body.appendChild(wrap);
@@ -154,7 +155,19 @@
     const artistEl = wrap.querySelector('.player-artist');
     const playBtn = wrap.querySelector('#player-play');
     const nextBtn = wrap.querySelector('#player-next');
+    const collapseBtn = wrap.querySelector('#player-collapse');
     const audio = wrap.querySelector('#player-audio');
+
+    function setCollapsed(v) {
+      wrap.classList.toggle('is-collapsed', !!v);
+      disc.setAttribute('aria-label', v ? '展开播放器' : '播放/暂停');
+      disc.setAttribute('title', v ? '展开播放器' : '播放/暂停');
+      try { sessionStorage.setItem('cc-player-collapsed', v ? '1' : '0'); } catch (_) {}
+    }
+    try {
+      if (sessionStorage.getItem('cc-player-collapsed') === '1') setCollapsed(true);
+    } catch (_) {}
+    if (collapseBtn) collapseBtn.addEventListener('click', () => setCollapsed(true));
 
     let mode = 'off';
     let started = false;
@@ -273,7 +286,10 @@
       render();
     }
 
-    disc.addEventListener('click', toggle);
+    disc.addEventListener('click', () => {
+      if (wrap.classList.contains('is-collapsed')) { setCollapsed(false); return; }
+      toggle();
+    });
     playBtn.addEventListener('click', toggle);
     nextBtn.addEventListener('click', next);
     audio.addEventListener('play', render);

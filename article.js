@@ -17,7 +17,15 @@
         const item = document.createElement('li');
         const link = document.createElement('a');
         link.href = `#${heading.id}`;
-        link.textContent = heading.textContent.trim();
+        const idxEl = heading.querySelector('.post-h-idx');
+        const rawText = heading.textContent.trim();
+        if (idxEl) {
+          const idxText = idxEl.textContent.trim();
+          const rest = rawText.startsWith(idxText) ? rawText.slice(idxText.length).trim() : rawText;
+          link.textContent = rest ? `${idxText} ${rest}` : rawText;
+        } else {
+          link.textContent = rawText;
+        }
         link.addEventListener('click', event => {
           event.preventDefault();
           heading.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
