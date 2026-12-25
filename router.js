@@ -23,7 +23,7 @@
     emotion: { global: '__emotion', src: 'emotion.js?v=20261204-1' },
     bigfive: { global: '__bigfive', src: 'bigfive.js?v=20261204-1' },
     iq: { global: '__iq', src: 'iq.js?v=20261207-3' },
-    score: { global: '__score', src: 'score.js?v=20261204-1' }
+    score: { global: '__score', src: 'score.js?v=20261225-1' }
   };
   const loadingModules = new Set();
 

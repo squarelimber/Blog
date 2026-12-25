@@ -1259,24 +1259,122 @@ body.welcome-open { overflow: hidden; }
 .score-inline-select { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .score-inline-select select { width: auto; padding: 7px 8px; }
 
-.score-note-editor {
+.score-draft-bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding: 12px 14px;
-  background: var(--amber-dim);
-  border: 1px solid var(--amber-glow);
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
 }
-.score-note-editor-label { font-family: var(--mono); font-size: 12.5px; color: var(--amber-bright); font-weight: 500; }
+.score-kbd-tip { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.score-play-metro-label { margin-left: 4px; }
+
+.score-note-editor {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  transition: border-color 0.15s;
+}
+.score-note-editor.has-selection {
+  border-color: var(--amber-glow);
+  background: linear-gradient(180deg, var(--amber-dim), var(--bg-2) 55%);
+}
+.score-ed-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.score-note-editor-label { font-family: var(--mono); font-size: 12px; color: var(--amber-bright); font-weight: 500; }
+.score-ed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.score-ed-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.score-ed-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  margin-right: 3px;
+}
+.score-note-editor .score-chip { padding: 4px 8px; font-size: 11.5px; }
+.score-note-editor .score-chip.is-dyn { font-family: var(--serif); font-style: italic; font-weight: 600; min-width: 30px; text-align: center; }
+.score-chip.is-on {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: #16110c;
+  font-weight: 600;
+}
+.score-chip:disabled { opacity: 0.35; cursor: not-allowed; }
+.score-finger-wrap select { padding: 3px 6px; font-size: 11.5px; }
+
+/* Mini piano keyboard */
+.score-piano {
+  margin-bottom: 14px;
+  padding: 10px 12px 12px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+.score-piano-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+.score-piano-range { font-family: var(--mono); font-size: 11.5px; color: var(--amber); }
+.score-piano-keys {
+  display: flex;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  user-select: none;
+}
+.score-pkey-group { position: relative; flex: 1 0 32px; height: 92px; }
+.score-pkey.is-white {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--line-strong);
+  background: #f5efe6;
+  color: #55483d;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.score-pkey.is-white:hover { background: #ffe4c2; color: #16110c; }
+.score-pkey.is-white:active { background: var(--amber); }
+.score-pkey.is-black {
+  position: absolute;
+  top: 0;
+  right: -10px;
+  width: 20px;
+  height: 56px;
+  z-index: 2;
+  border: 1px solid #000;
+  background: #1d1916;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.score-pkey.is-black:hover { background: var(--amber); }
 
 .score-sheet {
   padding: 16px 10px;
   background: var(--bg-2);
   border: 1px solid var(--line);
   overflow-x: auto;
+  user-select: none;
 }
 .score-empty { padding: 48px 20px; text-align: center; color: var(--muted); }
 .score-svg { width: 100%; height: auto; display: block; color: var(--ink); }
@@ -1290,24 +1388,40 @@ body.welcome-open { overflow: hidden; }
 .score-svg .rest-fill,
 .score-svg .key-acc,
 .score-svg .time-sig,
-.score-svg .note-acc { fill: var(--ink); }
+.score-svg .note-acc,
+.score-svg .score-artic-fill,
+.score-svg .score-tuplet-num { fill: var(--ink); }
 .score-svg .note-head-hollow { fill: var(--bg-2); stroke: var(--ink); stroke-width: 1.8; }
 .score-svg .note-stem,
 .score-svg .note-flag,
 .score-svg .ledger-line,
 .score-svg .rest-stroke,
-.score-svg .note-tie { stroke: var(--ink); stroke-width: 1.45; stroke-linecap: round; }
-.score-svg .score-beam { stroke: var(--ink); stroke-width: 4; stroke-linecap: butt; }
+.score-svg .note-tie,
+.score-svg .score-artic-stroke,
+.score-svg .score-hairpin,
+.score-svg .score-slur,
+.score-svg .score-bow,
+.score-svg .score-tuplet-bracket { stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; }
+.score-svg .score-bow-thick { stroke: var(--ink); stroke-width: 2.8; }
+.score-svg .score-beam { stroke: var(--ink); stroke-width: 3.8; stroke-linecap: butt; }
+.score-svg .score-beam-sub { stroke-width: 2.8; }
+.score-svg .score-dyn { font: italic 700 14px var(--serif); fill: var(--amber-bright); }
+.score-svg .score-hairpin { stroke: var(--amber); stroke-width: 1.5; }
+.score-svg .score-finger { font: 10.5px var(--mono); fill: var(--muted); }
+.score-svg .score-tuplet-num { font: italic 700 11px var(--serif); }
 .score-svg .time-sig { font: 600 18px var(--serif); }
 .score-svg .key-acc, .score-svg .note-acc { font: 15px var(--serif); }
 .score-svg .note-label { font: 10px var(--mono); fill: var(--muted); }
-.score-svg .score-note { cursor: pointer; }
+.score-svg .score-note { cursor: ns-resize; }
+.score-svg .score-rest { cursor: pointer; }
 .score-svg .score-note:hover .note-head,
 .score-svg .score-note:hover .note-dot,
-.score-svg .score-note:hover .note-acc { fill: var(--amber); }
+.score-svg .score-note:hover .note-acc,
+.score-svg .score-rest:hover .rest-fill { fill: var(--amber); }
 .score-svg .score-note:hover .note-stem,
 .score-svg .score-note:hover .note-flag,
-.score-svg .score-note:hover .note-head-hollow { stroke: var(--amber); }
+.score-svg .score-note:hover .note-head-hollow,
+.score-svg .score-rest:hover .rest-stroke { stroke: var(--amber); }
 .score-svg .score-ev.is-oor .note-head,
 .score-svg .score-ev.is-oor .note-label { fill: var(--warn); }
 .score-svg .score-ev.is-oor .note-stem,
@@ -1315,15 +1429,19 @@ body.welcome-open { overflow: hidden; }
 .score-svg .score-ev.is-selected .note-head,
 .score-svg .score-ev.is-selected .note-dot,
 .score-svg .score-ev.is-selected .note-label,
+.score-svg .score-ev.is-selected .rest-fill,
 .score-svg .score-ev.is-active .note-head,
 .score-svg .score-ev.is-active .note-dot,
-.score-svg .score-ev.is-active .note-label { fill: var(--amber-bright); }
+.score-svg .score-ev.is-active .note-label,
+.score-svg .score-ev.is-active .rest-fill { fill: var(--amber-bright); }
 .score-svg .score-ev.is-selected .note-stem,
 .score-svg .score-ev.is-selected .note-flag,
 .score-svg .score-ev.is-selected .note-head-hollow,
+.score-svg .score-ev.is-selected .rest-stroke,
 .score-svg .score-ev.is-active .note-stem,
 .score-svg .score-ev.is-active .note-flag,
-.score-svg .score-ev.is-active .note-head-hollow { stroke: var(--amber-bright); }
+.score-svg .score-ev.is-active .note-head-hollow,
+.score-svg .score-ev.is-active .rest-stroke { stroke: var(--amber-bright); }
 
 .score-text-drawer { margin-top: 22px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); }
 .score-text-drawer summary { cursor: pointer; font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.08em; color: var(--amber); }
@@ -1337,7 +1455,10 @@ body.welcome-open { overflow: hidden; }
 :root[data-theme="light"] .score-field select,
 :root[data-theme="light"] .score-inline-select select,
 :root[data-theme="light"] .score-notation-text,
+:root[data-theme="light"] .score-note-editor,
+:root[data-theme="light"] .score-piano,
 :root[data-theme="light"] .score-sheet { background: #fffdf9; }
+:root[data-theme="light"] .score-chip.is-on { color: #fffdf9; }
 :root[data-theme="light"] .score-svg .note-head-hollow { fill: #fffdf9; }
 
 @media (max-width: 700px) {
@@ -1890,7 +2011,7 @@ body.iq-testing footer { padding-top: 16px; padding-bottom: 48px; }
   .post-toc, .code-copy { display: none !important; }
   .motion-ready:not(.motion-visible) { opacity: 1; transform: none; }
   .site-header, footer, .result-actions, .site-rail, .site-decrail, .floating-player, .hero, .marquee, .theme-toggle, .player-viz { display: none !important; }
-  .score-hero, .score-input-panel, .score-trim-panel, .score-status, .score-controls, .score-range-hint, .score-playback-bar, .score-note-editor, .score-text-drawer { display: none !important; }
+  .score-hero, .score-input-panel, .score-trim-panel, .score-status, .score-controls, .score-range-hint, .score-playback-bar, .score-draft-bar, .score-note-editor, .score-piano, .score-text-drawer { display: none !important; }
   .iq-sidebar, .iq-topbar, .iq-progress-track, .iq-pool-bar, .iq-filter-toggle { display: none !important; }
   .iq-band-card, .iq-bell-wrap, .iq-review-item { background: #fff; border-color: #bbb; break-inside: avoid; }
   .iq-bell-band { fill: rgba(181, 114, 47, 0.18); }
@@ -1911,8 +2032,8 @@ body.iq-testing footer { padding-top: 16px; padding-bottom: 48px; }
   .score-sheet-meta { color: #444; }
   .score-sheet { border: none; background: #fff; padding: 8px 0; overflow: visible; }
   .score-svg .staff-line { stroke: #333; }
-  .score-svg .bar-line, .score-svg .bar-line-final, .score-svg .note-stem, .score-svg .note-flag, .score-svg .ledger-line, .score-svg .rest-stroke, .score-svg .note-tie, .score-svg .score-beam { stroke: #111; }
-  .score-svg .clef-path, .score-svg .note-head, .score-svg .note-dot, .score-svg .rest-fill, .score-svg .key-acc, .score-svg .time-sig, .score-svg .note-acc, .score-svg .note-label { fill: #111; }
+  .score-svg .bar-line, .score-svg .bar-line-final, .score-svg .note-stem, .score-svg .note-flag, .score-svg .ledger-line, .score-svg .rest-stroke, .score-svg .note-tie, .score-svg .score-beam, .score-svg .score-artic-stroke, .score-svg .score-hairpin, .score-svg .score-slur, .score-svg .score-bow, .score-svg .score-bow-thick, .score-svg .score-tuplet-bracket { stroke: #111; }
+  .score-svg .clef-path, .score-svg .note-head, .score-svg .note-dot, .score-svg .rest-fill, .score-svg .key-acc, .score-svg .time-sig, .score-svg .note-acc, .score-svg .note-label, .score-svg .score-dyn, .score-svg .score-artic-fill, .score-svg .score-finger, .score-svg .score-tuplet-num { fill: #111; }
   .score-svg .note-head-hollow { fill: #fff; stroke: #111; }
   body { background: #fff; color: #111; }
   body::before, body::after { display: none; }

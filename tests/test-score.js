@@ -257,7 +257,7 @@ const ready = w => new Promise(res => {
   check('ledger lines rendered for G3 & A5', doc.querySelectorAll('#score-sheet .ledger-line').length >= 3);
   check('rest rendered for R/2', doc.querySelectorAll('#score-sheet .score-rest').length >= 1);
 
-  // ---- MIDI binary export ----
+  // ---- MIDI binary export & round-trip import ----
   const midiBytes = api.exportMidiBytes(api.getState().events, { bpm: 108, transposeSemitones: 0 });
   const headerStr = String.fromCharCode(midiBytes[0], midiBytes[1], midiBytes[2], midiBytes[3]);
   const trkStr = String.fromCharCode(midiBytes[14], midiBytes[15], midiBytes[16], midiBytes[17]);
@@ -265,6 +265,107 @@ const ready = w => new Promise(res => {
   check('MIDI header MThd', headerStr === 'MThd');
   check('MIDI track MTrk', trkStr === 'MTrk');
   check('MIDI end-of-track meta', eotOk);
+
+  const midiRound = api.parseMidiBytes(midiBytes);
+  check('MIDI round-trip import recovers bpm & notes', !!midiRound && midiRound.bpm === 108 && midiRound.events.length >= 5);
+
+  // ---- v2 Score Editor: ALL Durations (1..64, single/double dot, triplets) ----
+  check('all 7 standard duration bases supported [1,2,4,8,16,32,64]', JSON.stringify(api.DURATION_BASES) === JSON.stringify([1, 2, 4, 8, 16, 32, 64]));
+  check('exact tick math: 64th=12, 32nd=24, 8th-triplet=64, 3*8th-triplet=1 beat (192)',
+    api.rhythmToTicks(64, 0, 0) === 12 &&
+    api.rhythmToTicks(32, 0, 0) === 24 &&
+    api.rhythmToTicks(8, 0, 3) === 64 &&
+    api.rhythmToTicks(8, 0, 3) * 3 === api.TICKS_PER_BEAT &&
+    api.rhythmToTicks(4, 2, 0) === 336);
+
+  // Load rich score exercising ALL durations (1, 2.., 8, 8t*3, 16, 32*2, 64*2) + dynamics + hairpins + articulations + bowing + fingering + slur + tie
+  const richEvents = [
+    { midi: 60, base: 1, dyn: 'pp' },                                        // Bar 1: 4 beats
+    { midi: 62, base: 2, dots: 2, dyn: 'mf', artic: 'tenuto', bow: 'down', finger: '1' }, // Bar 2: 3.5 beats
+    { midi: 64, base: 8 },                                                    // Bar 2: +0.5 = 4.0 beats
+    { midi: 64, base: 8, tuplet: 3, hairpin: 'cresc', slur: true },          // Bar 3 beat 1: triplet 1/3
+    { midi: 65, base: 8, tuplet: 3, hairpin: 'cresc', slur: true },          // Bar 3 beat 1: triplet 2/3
+    { midi: 67, base: 8, tuplet: 3, hairpin: 'cresc', slur: true },          // Bar 3 beat 1: triplet 3/3 (= 1.0 beat exact!)
+    { midi: 69, base: 16, artic: 'staccato', bow: 'up', finger: '3' },
+    { midi: 71, base: 32 },
+    { midi: 72, base: 32 },
+    { midi: 74, base: 64 },
+    { midi: 76, base: 64, dyn: 'ff', artic: 'accent' },
+    { midi: 76, base: 4, tie: true },
+    { midi: 76, base: 4, artic: 'fermata' },
+    { midi: null, base: 32 },
+    { midi: null, base: 64 }
+  ];
+  api.loadEvents(richEvents, { keyId: 'C', bpm: 120, timeSig: '4/4', title: 'Full Duration Test' });
+  check('SVG renders double augmentation dots (.note-dot >= 2)', doc.querySelectorAll('#score-sheet .note-dot').length >= 2);
+  check('SVG renders triplet bracket & numeral 3', !!doc.querySelector('#score-sheet .score-tuplet-bracket') && !!doc.querySelector('#score-sheet .score-tuplet-num'));
+  check('SVG renders 3rd/4th sub-beams for 32nd & 64th notes', doc.querySelectorAll('#score-sheet .score-beam-sub').length >= 2);
+  check('SVG renders dynamics (pp / mf / ff)', doc.querySelectorAll('#score-sheet .score-dyn').length >= 3);
+  check('SVG renders crescendo hairpin', doc.querySelectorAll('#score-sheet .score-hairpin').length >= 1);
+  check('SVG renders slur arc', doc.querySelectorAll('#score-sheet .score-slur').length >= 1);
+  check('SVG renders articulations & fermata', doc.querySelectorAll('#score-sheet .score-artic-stroke, #score-sheet .score-artic-fill').length >= 4);
+  check('SVG renders bowing & fingering', doc.querySelectorAll('#score-sheet .score-bow').length >= 2 && doc.querySelectorAll('#score-sheet .score-finger').length >= 2);
+  check('SVG renders 32nd & 64th rests', !!doc.querySelector('#score-sheet .score-rest[data-base="32"]') && !!doc.querySelector('#score-sheet .score-rest[data-base="64"]'));
+
+  // ---- Expression-aware playback resolver ----
+  const resolved = api.resolvePlaybackEvents(richEvents, 0);
+  const evPP = resolved.find(r => r.sourceIdx === 0);
+  const evFF = resolved.find(r => r.sourceIdx === 10);
+  const evStac = resolved.find(r => r.sourceIdx === 6);
+  const evTied = resolved.find(r => r.sourceIdx === 11);
+  const evC1 = resolved.find(r => r.sourceIdx === 3);
+  const evC3 = resolved.find(r => r.sourceIdx === 5);
+  check('playback dynamics: ff louder & higher MIDI velocity than pp', evFF.gain > evPP.gain * 3 && evFF.vel > evPP.vel + 50);
+  check('playback crescendo: gain rises smoothly across hairpin', evC3.gain > evC1.gain);
+  check('playback staccato: shortens gate < 0.55', evStac.gate < 0.55);
+  check('playback tie + fermata: merges tied notes & extends duration', evTied.endSourceIdx === 12 && evTied.beats > 3.0);
+
+  // ---- Interactive duration buttons, dynamics, split/merge, undo/redo, piano & shortcuts ----
+  doc.querySelector('#score-sheet .score-note').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  doc.querySelector('#score-note-editor button[data-base="32"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('clicking 32nd duration button sets base=32', api.getState().events[0].base === 32);
+  doc.querySelector('#score-note-editor button[data-act="dot-2"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('clicking double-dot sets dots=2', api.getState().events[0].dots === 2);
+  doc.querySelector('#score-note-editor button[data-dyn="sfz"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('clicking sfz dynamic sets dyn=sfz', api.getState().events[0].dyn === 'sfz');
+  doc.querySelector('#score-undo-btn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('undo reverts dynamic change', api.getState().events[0].dyn === 'pp');
+  doc.querySelector('#score-redo-btn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('redo reapplies sfz dynamic', api.getState().events[0].dyn === 'sfz');
+
+  // Split 1 note into 2 halves, then merge back
+  const countBeforeSplit = api.getState().events.length;
+  doc.querySelector('#score-note-editor button[data-act="split-half"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('split-half splits 32nd into two 64ths', api.getState().events.length === countBeforeSplit + 1 && api.getState().events[0].base === 64 && api.getState().events[1].base === 64);
+  doc.querySelector('#score-note-editor button[data-act="merge-next"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('merge-next restores event count', api.getState().events.length === countBeforeSplit);
+
+  // Mini piano toggle & click sets pitch
+  doc.querySelector('#score-note-editor button[data-act="toggle-piano"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('piano keyboard opens with 25 keys', !doc.querySelector('#score-piano').hidden && doc.querySelectorAll('#score-piano-keys .score-pkey').length === 25);
+  doc.querySelector('#score-piano-keys .score-pkey[data-midi="72"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  check('clicking piano key C5 sets selected note to midi 72', api.getState().events[0].midi === 72);
+
+  // Extended text notation round-trip
+  const extText = 'C4/32@pp!stac D4/64~ E4/8t F4/8t G4/8t A4/4..@ff!ferm^down#2';
+  const extParsed = api.parseNotationText(extText);
+  check('extended notation parses 32nd, 64th, double-dot, triplet, dynamics & bowing',
+    extParsed.length === 6 &&
+    extParsed[0].base === 32 && extParsed[0].dyn === 'pp' && extParsed[0].artic === 'staccato' &&
+    extParsed[1].base === 64 && extParsed[1].tie === true &&
+    extParsed[2].tuplet === 3 &&
+    extParsed[5].dots === 2 && extParsed[5].dyn === 'ff' && extParsed[5].artic === 'fermata' && extParsed[5].bow === 'down' && extParsed[5].finger === '2');
+
+  // MusicXML 3.1 export & round-trip import
+  const xmlStr = api.exportMusicXml(richEvents, { title: 'XML Roundtrip', bpm: 112, timeSig: '4/4', keyId: 'D', transposeSemitones: 0 });
+  check('MusicXML export contains 64th, time-modification & dynamics',
+    xmlStr.indexOf('<type>64th</type>') !== -1 &&
+    xmlStr.indexOf('<actual-notes>3</actual-notes>') !== -1 &&
+    xmlStr.indexOf('<ff/>') !== -1 &&
+    xmlStr.indexOf('<down-bow/>') !== -1);
+  const xmlBack = api.parseMusicXml(xmlStr);
+  check('MusicXML round-trip import recovers title, bpm, key & events',
+    !!xmlBack && xmlBack.title === 'XML Roundtrip' && xmlBack.bpm === 112 && xmlBack.keyId === 'D' && xmlBack.events.length >= 12);
 
   w.close && w.close();
 

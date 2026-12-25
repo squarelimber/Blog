@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.loli.net" />
     <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
     <link href="https://fonts.loli.net/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261207-4" />
+    <link rel="stylesheet" href="styles.css?v=20261225-1" />
   </head>
   <body>
     <div class="welcome-screen" id="welcome-screen" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -1257,7 +1257,10 @@ curl -s ifconfig.me</code></pre>
             <div class="score-input-actions">
               <button type="button" class="primary-button score-rec-btn" id="score-record-btn">● 麦克风录制旋律</button>
               <label class="score-btn score-upload-btn" for="score-file-input">↑ 上传音频（MP3 / WAV / M4A）</label>
-              <input type="file" id="score-file-input" accept="audio/*" hidden />
+              <input type="file" id="score-file-input" accept="audio/*,.mid,.midi,.musicxml,.xml" hidden />
+              <label class="score-btn score-upload-btn" for="score-import-input">↑ 导入 MIDI / MusicXML</label>
+              <input type="file" id="score-import-input" accept=".mid,.midi,.musicxml,.xml" hidden />
+              <button type="button" class="score-btn" id="score-new-blank">＋ 新建空白谱</button>
               <button type="button" class="score-btn" id="score-demo-btn">♪ 加载示例旋律</button>
             </div>
             <div class="score-input-meta">
@@ -1407,6 +1410,7 @@ curl -s ifconfig.me</code></pre>
             <div class="score-playback-bar">
               <div class="score-btn-group">
                 <button type="button" class="primary-button" id="score-play-btn">▶ 试听乐谱</button>
+                <button type="button" class="score-btn" id="score-play-from-sel" title="从当前选中音符开始试听">▶ 从当前音</button>
                 <button type="button" class="score-btn" id="score-stop-btn">■ 停止</button>
                 <label class="score-inline-select">
                   <span>倍速</span>
@@ -1417,34 +1421,146 @@ curl -s ifconfig.me</code></pre>
                     <option value="1.25">1.25×</option>
                   </select>
                 </label>
+                <label class="score-check score-play-metro-label">
+                  <input type="checkbox" id="score-play-metro" />
+                  <span>伴随节拍器</span>
+                </label>
               </div>
               <div class="score-btn-group">
-                <button type="button" class="score-btn" id="score-export-midi">↓ 导出 MIDI</button>
-                <button type="button" class="score-btn" id="score-export-svg">↓ 导出 SVG</button>
-                <button type="button" class="score-btn score-print-btn" id="score-print-btn">⎙ 谱架打印 / PDF</button>
+                <button type="button" class="score-btn" id="score-export-midi">↓ MIDI</button>
+                <button type="button" class="score-btn" id="score-export-xml">↓ MusicXML</button>
+                <button type="button" class="score-btn" id="score-export-svg">↓ SVG</button>
+                <button type="button" class="score-btn score-print-btn" id="score-print-btn">⎙ 打印 / PDF</button>
               </div>
             </div>
 
-            <div class="score-note-editor" id="score-note-editor" hidden>
-              <span class="score-note-editor-label" id="score-note-editor-label">已选音符</span>
+            <div class="score-draft-bar">
               <div class="score-btn-group">
-                <button type="button" class="score-chip" data-act="pitch-down">降半音 ↓</button>
-                <button type="button" class="score-chip" data-act="pitch-up">升半音 ↑</button>
-                <button type="button" class="score-chip" data-act="oct-down">−8va</button>
-                <button type="button" class="score-chip" data-act="oct-up">+8va</button>
-                <button type="button" class="score-chip" data-act="dur-shorter">时值减半</button>
-                <button type="button" class="score-chip" data-act="dur-longer">时值加长</button>
-                <button type="button" class="score-chip" data-act="toggle-rest">切休止符</button>
-                <button type="button" class="score-chip is-danger" data-act="delete">删除</button>
+                <button type="button" class="score-chip" id="score-draft-save">💾 保存草稿</button>
+                <label class="score-inline-select">
+                  <select id="score-draft-select" aria-label="本地草稿箱">
+                    <option value="">本地草稿箱 (0)</option>
+                  </select>
+                </label>
+                <button type="button" class="score-chip is-danger" id="score-draft-delete">删草稿</button>
               </div>
+              <span class="score-kbd-tip">快捷键：上下拖音符改音高 · ↑↓ 半音 · Shift+↑↓ 八度 · ←→ 切音 · A–G 改音名 · . 附点 · T 三连音 · Ctrl+Z 撤销</span>
+            </div>
+
+            <div class="score-note-editor" id="score-note-editor">
+              <div class="score-ed-head">
+                <span class="score-note-editor-label" id="score-note-editor-label">点击谱面任意音符开始精修</span>
+                <div class="score-btn-group">
+                  <button type="button" class="score-chip" id="score-undo-btn" data-act="undo" disabled>↶ 撤销</button>
+                  <button type="button" class="score-chip" id="score-redo-btn" data-act="redo" disabled>↷ 重做</button>
+                  <button type="button" class="score-chip" data-act="toggle-piano">🎹 钢琴键盘</button>
+                </div>
+              </div>
+
+              <div class="score-ed-row">
+                <div class="score-ed-group">
+                  <span class="score-ed-tag">音符时值</span>
+                  <button type="button" class="score-chip" data-base="1" title="全音符 (4拍)">1 全</button>
+                  <button type="button" class="score-chip" data-base="2" title="二分音符 (2拍)">2 二分</button>
+                  <button type="button" class="score-chip" data-base="4" title="四分音符 (1拍)">4 四分</button>
+                  <button type="button" class="score-chip" data-base="8" title="八分音符 (1/2拍)">8 八分</button>
+                  <button type="button" class="score-chip" data-base="16" title="十六分音符 (1/4拍)">16 十六</button>
+                  <button type="button" class="score-chip" data-base="32" title="三十二分音符 (1/8拍)">32 三十二</button>
+                  <button type="button" class="score-chip" data-base="64" title="六十四分音符 (1/16拍)">64 六十四</button>
+                </div>
+                <div class="score-ed-group">
+                  <span class="score-ed-tag">节奏修饰</span>
+                  <button type="button" class="score-chip" data-act="dot-1" title="单附点 (×1.5)">· 附点</button>
+                  <button type="button" class="score-chip" data-act="dot-2" title="双附点 (×1.75)">·· 双附点</button>
+                  <button type="button" class="score-chip" data-act="triplet" title="三连音 (×2/3)">3 三连音</button>
+                  <button type="button" class="score-chip" data-act="toggle-tie" title="与下一同音相连">⌒ 延音线</button>
+                  <button type="button" class="score-chip" data-act="toggle-rest">休止符</button>
+                </div>
+                <div class="score-ed-group">
+                  <span class="score-ed-tag">增删拆分</span>
+                  <button type="button" class="score-chip" data-act="insert-before">+前插</button>
+                  <button type="button" class="score-chip" data-act="insert-after">+后插</button>
+                  <button type="button" class="score-chip" data-act="split-half" title="将当前音符一拆为二">一拆二</button>
+                  <button type="button" class="score-chip" data-act="merge-next" title="与后一音符合并时值">合并</button>
+                  <button type="button" class="score-chip is-danger" data-act="delete">删除</button>
+                </div>
+              </div>
+
+              <div class="score-ed-row">
+                <div class="score-ed-group">
+                  <span class="score-ed-tag">调音</span>
+                  <button type="button" class="score-chip" data-act="pitch-down">↓ 半音</button>
+                  <button type="button" class="score-chip" data-act="pitch-up">↑ 半音</button>
+                  <button type="button" class="score-chip" data-act="oct-down">−8va</button>
+                  <button type="button" class="score-chip" data-act="oct-up">+8va</button>
+                </div>
+                <div class="score-ed-group">
+                  <span class="score-ed-tag">强弱记号</span>
+                  <button type="button" class="score-chip is-dyn" data-dyn="ppp">ppp</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="pp">pp</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="p">p</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="mp">mp</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="mf">mf</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="f">f</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="ff">ff</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="fff">fff</button>
+                  <button type="button" class="score-chip is-dyn" data-dyn="sfz">sfz</button>
+                  <button type="button" class="score-chip" data-hairpin="cresc" title="连续标记多个音符形成渐强线">&lt; 渐强</button>
+                  <button type="button" class="score-chip" data-hairpin="dim" title="连续标记多个音符形成渐弱线">&gt; 渐弱</button>
+                </div>
+              </div>
+
+              <div class="score-ed-row">
+                <div class="score-ed-group">
+                  <span class="score-ed-tag">奏法表情</span>
+                  <button type="button" class="score-chip" data-artic="staccato">· 跳音</button>
+                  <button type="button" class="score-chip" data-artic="accent">&gt; 重音</button>
+                  <button type="button" class="score-chip" data-artic="tenuto">— 保持</button>
+                  <button type="button" class="score-chip" data-artic="marcato">^ 强重</button>
+                  <button type="button" class="score-chip" data-artic="fermata">𝄐 延长</button>
+                  <button type="button" class="score-chip" data-act="toggle-slur" title="连续标记多个音符画圆滑连线">⌒ 连音线</button>
+                </div>
+                <div class="score-ed-group">
+                  <span class="score-ed-tag">弓法 / 指法</span>
+                  <button type="button" class="score-chip" data-bow="down">⊓ 下弓</button>
+                  <button type="button" class="score-chip" data-bow="up">∨ 上弓</button>
+                  <label class="score-inline-select score-finger-wrap">
+                    <span>指法</span>
+                    <select id="score-finger-select" aria-label="指法标记">
+                      <option value="">无</option>
+                      <option value="0">0 (空弦)</option>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="score-piano" id="score-piano" hidden>
+              <div class="score-piano-head">
+                <div class="score-btn-group">
+                  <span class="score-ed-tag">迷你钢琴键</span>
+                  <button type="button" class="score-chip" id="score-piano-oct-down">−8va</button>
+                  <span class="score-piano-range" id="score-piano-oct-label">C4 – C6</span>
+                  <button type="button" class="score-chip" id="score-piano-oct-up">+8va</button>
+                </div>
+                <label class="score-check">
+                  <input type="checkbox" id="score-piano-append" />
+                  <span>连续录入模式（每按一音自动插入新音符）</span>
+                </label>
+              </div>
+              <div class="score-piano-keys" id="score-piano-keys"></div>
             </div>
 
             <div class="score-sheet" id="score-sheet"></div>
           </div>
 
           <details class="score-text-drawer">
-            <summary>文本谱面快速微调（点击展开，可批量改音高或时值）</summary>
-            <p class="score-drawer-hint">格式：<code>音名/时值</code>（如 <code>D4/4 F#4/4 A4/2 | R/4 G4/8 A4/8</code>，支持 <code>1</code> 全音符、<code>2.</code> 附点二分、<code>2</code> 二分、<code>4.</code> 附点四分、<code>4</code> 四分、<code>8</code> 八分、<code>16</code> 十六分，<code>R</code> 表示休止符）。也可以直接点击上方五线谱里的单个音符微调。</p>
+            <summary>文本谱面快速微调（点击展开，支持全部时值、三连音、强弱与奏法语法）</summary>
+            <p class="score-drawer-hint">格式：<code>音名/时值[修饰]</code>（如 <code>D4/4@mf F#4/8. A4/16!stac | G4/8t A4/8t B4/8t C5/32 D5/64~ | R/2</code>，时值支持 <code>1 2 4 8 16 32 64</code>、<code>.</code> 附点、<code>..</code> 双附点、<code>t</code> 三连音、<code>~</code> 延音、<code>@pp..@ff/@&lt;/@&gt;</code> 强弱、<code>!stac/!acc/!ten/!marc/!ferm</code> 奏法、<code>^down/^up</code> 弓法、<code>#0..#4</code> 指法）。</p>
             <textarea class="score-notation-text" id="score-notation-text" rows="4" spellcheck="false"></textarea>
             <div class="score-drawer-actions">
               <button type="button" class="score-btn" id="score-notation-apply">应用文本修改 ↗</button>
@@ -1460,7 +1576,7 @@ curl -s ifconfig.me</code></pre>
     </footer>
 
     <script src="music.config.js" defer></script>
-    <script src="router.js?v=20261207-4" defer></script>
+    <script src="router.js?v=20261225-1" defer></script>
     <script src="guestbook.js?v=20261204-1" defer></script>
     <script src="site.js?v=20261207-1" defer></script>
     <script src="motion.js" defer></script>

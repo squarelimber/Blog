@@ -44,8 +44,95 @@
     '2/4': { beats: 2, unit: 4 },
     '6/8': { beats: 3, unit: 8, top: 6, bottom: 8 } // 6 eighth notes = 3 quarter beats
   };
-  const VALID_DURS = [4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25];
+  const TICKS_PER_BEAT = 192; // Exact integer ticks for whole..64th, single/double dots, and all triplets!
+  const DURATION_BASES = [1, 2, 4, 8, 16, 32, 64];
+  const DURATION_NAMES = { 1: '全音符', 2: '二分', 4: '四分', 8: '八分', 16: '十六分', 32: '三十二分', 64: '六十四分' };
+  const DYNAMICS = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'sfz'];
+  const DYNAMIC_GAIN = { ppp: 0.045, pp: 0.075, p: 0.105, mp: 0.135, mf: 0.165, f: 0.21, ff: 0.26, fff: 0.31, sfz: 0.28 };
+  const DYNAMIC_VEL = { ppp: 24, pp: 40, p: 56, mp: 72, mf: 88, f: 104, ff: 118, fff: 126, sfz: 122 };
+  const ARTICULATIONS = ['staccato', 'accent', 'tenuto', 'marcato', 'fermata'];
+  const VALID_DURS = [6, 4, 3.5, 3, 2, 1.75, 1.5, 1, 0.875, 0.75, 0.5, 0.4375, 0.375, 0.25, 0.1875, 0.125, 0.0625];
   const JIANPU_SHARP = ['1', '♯1', '2', '♯2', '3', '4', '♯4', '5', '♯5', '6', '♭7', '7'];
+
+  // Exact tick calculation for any (base, dots, tuplet)
+  function rhythmToTicks(base, dots, tuplet) {
+    const b = DURATION_BASES.includes(Number(base)) ? Number(base) : 4;
+    const d = dots === 2 ? 2 : (dots === 1 ? 1 : 0);
+    const t = tuplet === 3 ? 3 : 0;
+    let ticks = (4 * TICKS_PER_BEAT) / b; // 768, 384, 192, 96, 48, 24, 12
+    if (d === 1) ticks = Math.round(ticks * 1.5);
+    else if (d === 2) ticks = Math.round(ticks * 1.75);
+    if (t === 3) ticks = Math.round((ticks * 2) / 3);
+    return Math.max(8, ticks);
+  }
+  function rhythmToBeats(base, dots, tuplet) {
+    return rhythmToTicks(base, dots, tuplet) / TICKS_PER_BEAT;
+  }
+  // All canonical (base, dots, tuplet) templates sorted by ticks descending for clean inference & decomposition
+  const RHYTHM_CATALOG = (() => {
+    const list = [];
+    DURATION_BASES.forEach(base => {
+      [0, 1, 2].forEach(dots => {
+        if (base === 64 && dots === 2) return; // avoid non-integer 12*1.75
+        list.push({ base, dots, tuplet: 0, ticks: rhythmToTicks(base, dots, 0) });
+      });
+      if (base >= 2) {
+        list.push({ base, dots: 0, tuplet: 3, ticks: rhythmToTicks(base, 0, 3) });
+      }
+    });
+    return list.sort((a, b) => b.ticks - a.ticks || a.tuplet - b.tuplet || a.dots - b.dots);
+  })();
+  const NON_TUPLET_CATALOG = RHYTHM_CATALOG.filter(r => r.tuplet === 0);
+
+  function inferRhythmFromBeats(beats) {
+    const target = Math.max(8, Math.round((Number(beats) || 1) * TICKS_PER_BEAT));
+    let best = RHYTHM_CATALOG[0];
+    let bestErr = Infinity;
+    for (let i = 0; i < RHYTHM_CATALOG.length; i++) {
+      const r = RHYTHM_CATALOG[i];
+      const err = Math.abs(r.ticks - target) + (r.tuplet ? 0.25 : 0) + (r.dots === 2 ? 0.15 : 0);
+      if (err < bestErr) { bestErr = err; best = r; }
+    }
+    return { base: best.base, dots: best.dots, tuplet: best.tuplet, beats: best.ticks / TICKS_PER_BEAT };
+  }
+
+  function normalizeEvent(ev) {
+    if (!ev) return { midi: null, base: 4, dots: 0, tuplet: 0, beats: 1, dyn: '', hairpin: '', artic: '', slur: false, tie: false, bow: '', finger: '' };
+    const hasExplicitBase = DURATION_BASES.includes(Number(ev.base));
+    let base, dots, tuplet, beats;
+    if (hasExplicitBase) {
+      base = Number(ev.base);
+      dots = ev.dots === 2 ? (base === 64 ? 1 : 2) : (ev.dots === 1 ? 1 : 0);
+      tuplet = ev.tuplet === 3 && base >= 2 ? 3 : 0;
+      beats = rhythmToBeats(base, dots, tuplet);
+    } else {
+      const inf = inferRhythmFromBeats(ev.beats);
+      base = inf.base; dots = inf.dots; tuplet = inf.tuplet; beats = inf.beats;
+    }
+    return {
+      midi: (ev.midi === null || ev.midi === undefined) ? null : Math.max(24, Math.min(108, Math.round(ev.midi))),
+      base,
+      dots,
+      tuplet,
+      beats,
+      dyn: DYNAMICS.includes(ev.dyn) ? ev.dyn : '',
+      hairpin: (ev.hairpin === 'cresc' || ev.hairpin === 'dim') ? ev.hairpin : '',
+      artic: ARTICULATIONS.includes(ev.artic) ? ev.artic : '',
+      slur: !!ev.slur,
+      tie: !!ev.tie,
+      bow: (ev.bow === 'down' || ev.bow === 'up') ? ev.bow : '',
+      finger: ['0', '1', '2', '3', '4'].includes(String(ev.finger || '')) ? String(ev.finger) : ''
+    };
+  }
+
+  function formatRhythmLabel(ev) {
+    const e = normalizeEvent(ev);
+    let txt = DURATION_NAMES[e.base] || `${e.base}分`;
+    if (e.dots === 1) txt = '附点' + txt;
+    else if (e.dots === 2) txt = '双附点' + txt;
+    if (e.tuplet === 3) txt += '三连音';
+    return txt;
+  }
 
   // Public-domain melody preset (Ode to Joy in D Major)
   const DEMO_MELODY = {
@@ -126,56 +213,90 @@
   function parseNoteToken(token) {
     const t = token.trim();
     if (!t) return null;
-    const parts = t.split('/');
-    const pitchPart = parts[0];
-    const durCode = parts[1] || '4';
-    let beats = 1;
-    if (durCode === '1') beats = 4;
-    else if (durCode === '2.') beats = 3;
-    else if (durCode === '2') beats = 2;
-    else if (durCode === '4.') beats = 1.5;
-    else if (durCode === '4') beats = 1;
-    else if (durCode === '8.') beats = 0.75;
-    else if (durCode === '8') beats = 0.5;
-    else if (durCode === '16') beats = 0.25;
-    else {
-      const n = Number(durCode);
-      if (n > 0) beats = Math.max(0.25, Math.min(4, Math.round((4 / n) * 4) / 4));
+    // Support extended markers: D4/8.t~@mf!stac^down#2 or simple D4/4
+    const segs = t.split('/');
+    const pitchPart = segs[0];
+    const restPart = segs[1] || '4';
+
+    let dyn = '', hairpin = '', artic = '', bow = '', finger = '', tie = false, slur = false;
+    // Extract optional suffix annotations from restPart
+    let durRaw = restPart;
+    const dynM = /@(ppp|pp|mp|mf|p|fff|ff|f|sfz|<|>)/i.exec(durRaw);
+    if (dynM) {
+      const v = dynM[1].toLowerCase();
+      if (v === '<') hairpin = 'cresc';
+      else if (v === '>') hairpin = 'dim';
+      else dyn = v;
+      durRaw = durRaw.replace(dynM[0], '');
     }
-    if (/^r$/i.test(pitchPart)) return { midi: null, beats };
-    const m = /^([A-Ga-g])([#♯b♭]?)(-?\d)$/.exec(pitchPart);
-    if (!m) return null;
-    const basePc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1].toUpperCase()];
-    const acc = (m[2] === '#' || m[2] === '♯') ? 1 : (m[2] === 'b' || m[2] === '♭') ? -1 : 0;
-    const oct = parseInt(m[3], 10);
-    const midi = (oct + 1) * 12 + basePc + acc;
-    if (midi < 24 || midi > 108) return null;
-    return { midi, beats };
+    const artM = /!(stac|acc|ten|marc|ferm)/i.exec(durRaw);
+    if (artM) {
+      const map = { stac: 'staccato', acc: 'accent', ten: 'tenuto', marc: 'marcato', ferm: 'fermata' };
+      artic = map[artM[1].toLowerCase()] || '';
+      durRaw = durRaw.replace(artM[0], '');
+    }
+    const bowM = /\^(down|up)/i.exec(durRaw);
+    if (bowM) { bow = bowM[1].toLowerCase(); durRaw = durRaw.replace(bowM[0], ''); }
+    const finM = /#([0-4])/.exec(durRaw);
+    if (finM) { finger = finM[1]; durRaw = durRaw.replace(finM[0], ''); }
+    if (durRaw.includes('~')) { tie = true; durRaw = durRaw.replace(/~/g, ''); }
+    if (durRaw.includes('(') || durRaw.includes(')')) { slur = true; durRaw = durRaw.replace(/[()]/g, ''); }
+
+    const dm = /^(1|2|4|8|16|32|64)(\.\.|\.)?(t)?$/i.exec(durRaw.trim());
+    let base = 4, dots = 0, tuplet = 0;
+    if (dm) {
+      base = parseInt(dm[1], 10);
+      dots = dm[2] === '..' ? 2 : (dm[2] === '.' ? 1 : 0);
+      tuplet = dm[3] ? 3 : 0;
+    } else {
+      const n = Number(durRaw);
+      if (n > 0) {
+        const inf = inferRhythmFromBeats(4 / n);
+        base = inf.base; dots = inf.dots; tuplet = inf.tuplet;
+      }
+    }
+
+    let midi = null;
+    if (!/^r$/i.test(pitchPart)) {
+      const m = /^([A-Ga-g])([#♯b♭]?)(-?\d)$/.exec(pitchPart);
+      if (!m) return null;
+      const basePc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1].toUpperCase()];
+      const acc = (m[2] === '#' || m[2] === '♯') ? 1 : (m[2] === 'b' || m[2] === '♭') ? -1 : 0;
+      const oct = parseInt(m[3], 10);
+      midi = (oct + 1) * 12 + basePc + acc;
+      if (midi < 24 || midi > 108) return null;
+    }
+    return normalizeEvent({ midi, base, dots, tuplet, dyn, hairpin, artic, slur, tie, bow, finger });
   }
-  function beatsToCode(beats) {
-    if (beats >= 3.75) return '1';
-    if (beats >= 2.75) return '2.';
-    if (beats >= 1.75) return '2';
-    if (beats >= 1.25) return '4.';
-    if (beats >= 0.875) return '4';
-    if (beats >= 0.625) return '8.';
-    if (beats >= 0.375) return '8';
-    return '16';
+  function beatsToCode(beats, ev) {
+    const e = ev ? normalizeEvent(ev) : inferRhythmFromBeats(beats);
+    return String(e.base) + (e.dots === 2 ? '..' : (e.dots === 1 ? '.' : '')) + (e.tuplet === 3 ? 't' : '');
   }
   function serializeNotation(events, timeSigId, preferFlats) {
     const ts = TIME_SIGS[timeSigId] || TIME_SIGS['4/4'];
-    const barBeats = ts.beats;
+    const barTicks = Math.round(ts.beats * TICKS_PER_BEAT);
     const bars = [];
     let cur = [];
-    let acc = 0;
-    events.forEach(ev => {
+    let accTicks = 0;
+    const artShort = { staccato: 'stac', accent: 'acc', tenuto: 'ten', marcato: 'marc', fermata: 'ferm' };
+    events.forEach(raw => {
+      const ev = normalizeEvent(raw);
       const label = ev.midi === null ? 'R' : midiToSpell(ev.midi, preferFlats).ascii;
-      cur.push(label + '/' + beatsToCode(ev.beats));
-      acc += ev.beats;
-      if (acc >= barBeats - 0.001) {
+      let tok = label + '/' + beatsToCode(ev.beats, ev);
+      if (ev.tie) tok += '~';
+      if (ev.slur) tok += '(';
+      if (ev.dyn) tok += '@' + ev.dyn;
+      else if (ev.hairpin === 'cresc') tok += '@<';
+      else if (ev.hairpin === 'dim') tok += '@>';
+      if (ev.artic && artShort[ev.artic]) tok += '!' + artShort[ev.artic];
+      if (ev.bow) tok += '^' + ev.bow;
+      if (ev.finger) tok += '#' + ev.finger;
+      cur.push(tok);
+      accTicks += rhythmToTicks(ev.base, ev.dots, ev.tuplet);
+      if (accTicks >= barTicks - 1) {
         bars.push(cur.join(' '));
         cur = [];
-        acc = 0;
+        accTicks = 0;
       }
     });
     if (cur.length) bars.push(cur.join(' '));
@@ -982,53 +1103,198 @@
     return timeline;
   }
 
+  function decomposeTicks(totalTicks) {
+    const out = [];
+    let rem = Math.max(0, Math.round(totalTicks));
+    let guard = 0;
+    while (rem >= 12 && guard++ < 24) {
+      let picked = NON_TUPLET_CATALOG[NON_TUPLET_CATALOG.length - 1];
+      for (let i = 0; i < NON_TUPLET_CATALOG.length; i++) {
+        if (NON_TUPLET_CATALOG[i].ticks <= rem) { picked = NON_TUPLET_CATALOG[i]; break; }
+      }
+      out.push({ base: picked.base, dots: picked.dots, tuplet: 0, ticks: picked.ticks, beats: picked.ticks / TICKS_PER_BEAT });
+      rem -= picked.ticks;
+    }
+    return out;
+  }
+
   function buildMeasures(events, timeSigId, transposeSemitones) {
     const ts = TIME_SIGS[timeSigId] || TIME_SIGS['4/4'];
-    const barBeats = ts.beats;
+    const barTicks = Math.round(ts.beats * TICKS_PER_BEAT);
     const shift = Number(transposeSemitones) || 0;
     const measures = [];
     let curBar = [];
-    let pos = 0;
+    let posTicks = 0;
 
     function pushBar() {
-      if (pos < barBeats - 0.001 && curBar.length) {
-        decomposeBeats(barBeats - pos).forEach(b => curBar.push({ midi: null, beats: b, sourceIdx: -1, tiePrev: false, tieNext: false }));
+      if (posTicks < barTicks - 1 && curBar.length) {
+        decomposeTicks(barTicks - posTicks).forEach(part => curBar.push({
+          midi: null, base: part.base, dots: part.dots, tuplet: 0, beats: part.beats, ticks: part.ticks,
+          sourceIdx: -1, tiePrev: false, tieNext: false, dyn: '', hairpin: '', artic: '', slur: false, bow: '', finger: ''
+        }));
       }
       if (curBar.length) measures.push(curBar);
       curBar = [];
-      pos = 0;
+      posTicks = 0;
     }
 
-    events.forEach((ev, idx) => {
-      let rem = Math.round(ev.beats * 4) / 4;
+    events.forEach((rawEv, idx) => {
+      const ev = normalizeEvent(rawEv);
       const midi = ev.midi === null ? null : Math.max(24, Math.min(108, ev.midi + shift));
+      let remTicks = rhythmToTicks(ev.base, ev.dots, ev.tuplet);
       let isFirstChunk = true;
-      while (rem >= 0.249) {
-        const space = Math.round((barBeats - pos) * 4) / 4;
-        if (space <= 0.001) { pushBar(); continue; }
-        const take = Math.min(rem, space);
-        const parts = decomposeBeats(take);
-        parts.forEach((b, pIdx) => {
-          const isLastOfEvent = (take >= rem - 0.001) && (pIdx === parts.length - 1);
+
+      // Fast path: if the event fits whole inside the remaining measure, preserve exact (base, dots, tuplet)
+      const spaceInit = barTicks - posTicks;
+      if (spaceInit < 12) pushBar();
+      const spaceNow = barTicks - posTicks;
+      if (remTicks <= spaceNow + 1 && spaceNow >= 12) {
+        curBar.push({
+          midi,
+          base: ev.base,
+          dots: ev.dots,
+          tuplet: ev.tuplet,
+          beats: ev.beats,
+          ticks: remTicks,
+          sourceIdx: idx,
+          tiePrev: false,
+          tieNext: midi !== null && !!ev.tie,
+          dyn: ev.dyn,
+          hairpin: ev.hairpin,
+          artic: ev.artic,
+          slur: ev.slur,
+          bow: ev.bow,
+          finger: ev.finger
+        });
+        posTicks += remTicks;
+        if (posTicks >= barTicks - 1) pushBar();
+        return;
+      }
+
+      // Cross-barline split: decompose cleanly into standard tied chunks
+      while (remTicks >= 12) {
+        const space = barTicks - posTicks;
+        if (space < 12) { pushBar(); continue; }
+        const take = Math.min(remTicks, space);
+        const parts = decomposeTicks(take);
+        if (!parts.length) { pushBar(); break; }
+        const consumed = parts.reduce((s, p) => s + p.ticks, 0);
+        parts.forEach((part, pIdx) => {
+          const isLastOfEvent = (consumed >= remTicks - 11) && (pIdx === parts.length - 1);
           curBar.push({
             midi,
-            beats: b,
+            base: part.base,
+            dots: part.dots,
+            tuplet: 0,
+            beats: part.beats,
+            ticks: part.ticks,
             sourceIdx: idx,
             tiePrev: midi !== null && !isFirstChunk,
-            tieNext: midi !== null && !isLastOfEvent
+            tieNext: midi !== null && (!isLastOfEvent || !!ev.tie),
+            dyn: isFirstChunk ? ev.dyn : '',
+            hairpin: ev.hairpin,
+            artic: isFirstChunk ? ev.artic : '',
+            slur: ev.slur,
+            bow: isFirstChunk ? ev.bow : '',
+            finger: isFirstChunk ? ev.finger : ''
           });
           isFirstChunk = false;
-          pos = Math.round((pos + b) * 4) / 4;
+          posTicks += part.ticks;
         });
-        rem = Math.round((rem - take) * 4) / 4;
-        if (pos >= barBeats - 0.001) pushBar();
+        remTicks -= consumed;
+        if (posTicks >= barTicks - 11) pushBar();
       }
     });
     if (curBar.length) pushBar();
     return measures;
   }
 
-  /* ---------------- Pure-JS SVG Treble-Clef Renderer ---------------- */
+  /* ---------------- Expression Resolver (Dynamics + Hairpins + Articulations) ---------------- */
+  function resolvePlaybackEvents(events, transposeSemitones) {
+    const shift = Number(transposeSemitones) || 0;
+    const norm = events.map(normalizeEvent);
+    const gains = [];
+    const vels = [];
+    let curGain = DYNAMIC_GAIN.mf;
+    let curVel = DYNAMIC_VEL.mf;
+
+    // 1) Base dynamics per event
+    for (let i = 0; i < norm.length; i++) {
+      const ev = norm[i];
+      if (ev.dyn && DYNAMIC_GAIN[ev.dyn]) {
+        if (ev.dyn === 'sfz') {
+          gains.push(DYNAMIC_GAIN.sfz);
+          vels.push(DYNAMIC_VEL.sfz);
+          continue;
+        }
+        curGain = DYNAMIC_GAIN[ev.dyn];
+        curVel = DYNAMIC_VEL[ev.dyn];
+      }
+      gains.push(curGain);
+      vels.push(curVel);
+    }
+
+    // 2) Smooth hairpin ramps across consecutive 'cresc' or 'dim' notes
+    let i = 0;
+    while (i < norm.length) {
+      const hp = norm[i].hairpin;
+      if (hp === 'cresc' || hp === 'dim') {
+        let j = i;
+        while (j + 1 < norm.length && norm[j + 1].hairpin === hp) j++;
+        const len = Math.max(1, j - i + 1);
+        for (let k = i; k <= j; k++) {
+          const frac = len === 1 ? 0.7 : (k - i) / (len - 1);
+          const mul = hp === 'cresc' ? (0.88 + frac * 0.45) : (1.15 - frac * 0.45);
+          gains[k] = Math.max(0.035, Math.min(0.34, gains[k] * mul));
+          vels[k] = Math.max(20, Math.min(127, Math.round(vels[k] * mul)));
+        }
+        i = j + 1;
+      } else {
+        i++;
+      }
+    }
+
+    // 3) Merge tied same-pitch consecutive notes & apply articulation gate/accent/fermata
+    const out = [];
+    let idx = 0;
+    while (idx < norm.length) {
+      const ev = norm[idx];
+      let totalBeats = ev.beats;
+      let endIdx = idx;
+      let hasFermata = ev.artic === 'fermata';
+      while (ev.midi !== null && norm[endIdx].tie && endIdx + 1 < norm.length && norm[endIdx + 1].midi === ev.midi) {
+        endIdx++;
+        totalBeats += norm[endIdx].beats;
+        if (norm[endIdx].artic === 'fermata') hasFermata = true;
+      }
+      let gain = gains[idx];
+      let vel = vels[idx];
+      let gate = ev.slur ? 0.99 : 0.93;
+      let bright = 1.0;
+      if (ev.artic === 'staccato') gate = 0.46;
+      else if (ev.artic === 'tenuto') gate = 0.99;
+      else if (ev.artic === 'accent') { gain = Math.min(0.34, gain * 1.24); vel = Math.min(127, Math.round(vel * 1.18)); bright = 1.25; }
+      else if (ev.artic === 'marcato') { gain = Math.min(0.35, gain * 1.32); vel = Math.min(127, Math.round(vel * 1.24)); gate = 0.78; bright = 1.35; }
+      const timeScale = hasFermata ? 1.65 : 1.0;
+
+      out.push({
+        sourceIdx: idx,
+        endSourceIdx: endIdx,
+        midi: ev.midi === null ? null : Math.max(24, Math.min(108, ev.midi + shift)),
+        beats: totalBeats * timeScale,
+        rawBeats: totalBeats,
+        gain,
+        vel,
+        gate,
+        bright,
+        artic: ev.artic
+      });
+      idx = endIdx + 1;
+    }
+    return out;
+  }
+
+  /* ---------------- Pure-JS SVG Treble-Clef Renderer (All Durations + Expressions) ---------------- */
   const TREBLE_CLEF_PATH =
     'M 12.2 44.5 C 7.5 44.5 5 41 5.5 37.2 C 6 33.8 9.2 31.8 12.2 32.5 C 14.8 33.1 16.4 35.6 15.8 38.2 ' +
     'C 15.2 40.4 13 41.6 11 41.1 C 12.2 43.2 15.8 43.6 18 41.2 C 19.6 39.4 19.8 36.2 19.2 32.8 ' +
@@ -1044,6 +1310,14 @@
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  function beamCountForBase(base) {
+    if (base >= 64) return 4;
+    if (base >= 32) return 3;
+    if (base >= 16) return 2;
+    if (base >= 8) return 1;
+    return 0;
+  }
+
   function renderScoreSVG(measures, opts) {
     opts = opts || {};
     const keyObj = KEY_MAP[opts.keyId] || KEY_MAP.C;
@@ -1056,17 +1330,16 @@
     const marginX = 28;
     const lineGap = 10;
     const staffH = lineGap * 4; // 40px
-    const systemH = 148;
-    const topPad = 48;
+    const systemH = 172;
+    const topPad = 56;
     const keyAlter = keyAlterations(keyObj);
 
     const systems = [];
     for (let i = 0; i < measures.length; i += barsPerLine) systems.push(measures.slice(i, i + barsPerLine));
-    const totalH = Math.max(180, topPad + systems.length * systemH + 24);
+    const totalH = Math.max(200, topPad + systems.length * systemH + 26);
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${totalH}" class="score-svg" role="img" aria-label="高音五线谱">`);
 
-    // Subtle print/title watermark inside SVG when exported standalone
     if (opts.exportTitle) {
       out.push(`<text x="${width / 2}" y="26" text-anchor="middle" class="svg-title">${escXml(opts.exportTitle)}</text>`);
     }
@@ -1078,24 +1351,17 @@
       const xStart = marginX;
       const xEnd = width - marginX;
 
-      // 5 staff lines
       for (let l = 0; l < 5; l++) {
         const y = staffTop + l * lineGap;
         out.push(`<line x1="${xStart}" y1="${y}" x2="${xEnd}" y2="${y}" class="staff-line" />`);
       }
-      // Left barline
       out.push(`<line x1="${xStart}" y1="${staffTop}" x2="${xStart}" y2="${staffTop + staffH}" class="bar-line" />`);
 
-      // Measure number at start of line
       const firstBarNum = sysIdx * barsPerLine + 1;
-      out.push(`<text x="${xStart}" y="${staffTop - 10}" class="bar-num">${firstBarNum}</text>`);
-
-      // Treble clef
+      out.push(`<text x="${xStart}" y="${staffTop - 16}" class="bar-num">${firstBarNum}</text>`);
       out.push(`<g transform="translate(${xStart + 4}, ${staffTop + 1}) scale(1.06)"><path d="${TREBLE_CLEF_PATH}" class="clef-path" /></g>`);
 
       let cursorX = xStart + 42;
-
-      // Key signature
       const sigCount = Math.abs(keyObj.fifths);
       const isSharpKey = keyObj.fifths > 0;
       for (let k = 0; k < sigCount; k++) {
@@ -1106,7 +1372,6 @@
       }
       if (sigCount > 0) cursorX += 6;
 
-      // Time signature on first system only
       if (sysIdx === 0) {
         const topNum = ts.top || ts.beats;
         const botNum = ts.bottom || ts.unit;
@@ -1119,6 +1384,7 @@
 
       const contentW = xEnd - cursorX;
       const barW = contentW / sysBars.length;
+      const sysSlots = []; // for cross-bar slurs / hairpins on the same system
 
       sysBars.forEach((bar, bIdx) => {
         const bx = cursorX + bIdx * barW;
@@ -1126,27 +1392,33 @@
         const isLastOverall = (sysIdx * barsPerLine + bIdx) === measures.length - 1;
         const activeAcc = new Map();
 
-        // Compute horizontal slot positions proportional to sqrt(beats) for pleasing spacing
-        const weights = bar.map(ev => Math.sqrt(Math.max(0.25, ev.beats)));
+        const weights = bar.map(ev => Math.pow(Math.max(0.08, ev.beats), 0.42));
         const sumW = weights.reduce((a, b) => a + b, 0) || 1;
-        const padLeft = 18;
-        const padRight = 14;
+        const padLeft = 16;
+        const padRight = 12;
         const usable = Math.max(30, barW - padLeft - padRight);
         let accW = 0;
 
-        // Precompute x, y, beatPos, and beat-grouped beams for consecutive 1/8 & 1/16 notes
         const slots = [];
-        let beatCursor = 0;
-        bar.forEach((ev, eIdx) => {
+        let tickCursor = 0;
+        bar.forEach((rawEv, eIdx) => {
+          const ev = Object.assign({ base: inferRhythmFromBeats(rawEv.beats).base, dots: 0, tuplet: 0 }, rawEv);
           const nx = bx + padLeft + (accW / sumW) * usable;
           accW += weights[eIdx];
           const sp = ev.midi === null ? null : midiToSpell(ev.midi, keyObj.flats);
           const ny = sp ? yForStep(staffTop, sp.step) : staffTop + 20;
-          slots.push({ ev, eIdx, nx, ny, sp, beatStart: beatCursor, beatGroup: Math.floor(beatCursor + 0.001) });
-          beatCursor += ev.beats;
+          const bCount = beamCountForBase(ev.base);
+          const sl = {
+            ev, eIdx, nx, ny, sp, bCount,
+            tickStart: tickCursor,
+            beatGroup: Math.floor((tickCursor + 1) / TICKS_PER_BEAT)
+          };
+          slots.push(sl);
+          sysSlots.push(sl);
+          tickCursor += ev.ticks || rhythmToTicks(ev.base, ev.dots, ev.tuplet);
         });
 
-        // Build beam groups (2+ consecutive beamable notes <= 0.5 beats within the same beat)
+        // Build beam groups (2+ consecutive beamable notes with base >= 8 in same beat)
         const beamOfSlot = new Map();
         const beamGroups = [];
         let run = [];
@@ -1154,12 +1426,13 @@
           if (run.length >= 2) {
             const avgStep = run.reduce((s, sl) => s + sl.sp.step, 0) / run.length;
             const stemUp = avgStep < 34;
+            const maxBeams = Math.max(...run.map(sl => sl.bCount));
+            const baseLen = maxBeams >= 4 ? 38 : (maxBeams >= 3 ? 34 : 30);
+            const minClear = maxBeams >= 4 ? 30 : (maxBeams >= 3 ? 26 : 22);
             const first = run[0];
             const last = run[run.length - 1];
-            const rawY1 = stemUp ? first.ny - 30 : first.ny + 30;
-            const rawY2 = stemUp ? last.ny - 30 : last.ny + 30;
-            // Clamp slope for clean engraving and ensure every stem has >= 22px clearance
-            let y1 = rawY1, y2 = rawY2;
+            let y1 = stemUp ? first.ny - baseLen : first.ny + baseLen;
+            let y2 = stemUp ? last.ny - baseLen : last.ny + baseLen;
             const maxSlope = 9;
             if (Math.abs(y2 - y1) > maxSlope) {
               const mid = (y1 + y2) / 2;
@@ -1173,31 +1446,32 @@
               const t = (sl.nx - first.nx) / spanX;
               const by = y1 + t * (y2 - y1);
               if (stemUp) {
-                const need = (sl.ny - 22) - by;
+                const need = (sl.ny - minClear) - by;
                 if (need < adjust) adjust = need;
               } else {
-                const need = (sl.ny + 22) - by;
+                const need = (sl.ny + minClear) - by;
                 if (need > adjust) adjust = need;
               }
             });
             y1 += adjust;
             y2 += adjust;
-            const grp = { slots: run.slice(), stemUp, y1, y2, firstX: first.nx + (stemUp ? 5.2 : -5.2), lastX: last.nx + (stemUp ? 5.2 : -5.2) };
+            const grp = { slots: run.slice(), stemUp, y1, y2, maxBeams, firstX: first.nx + (stemUp ? 5.2 : -5.2), lastX: last.nx + (stemUp ? 5.2 : -5.2) };
             beamGroups.push(grp);
             run.forEach(sl => beamOfSlot.set(sl.eIdx, grp));
           }
           run = [];
         }
         slots.forEach(sl => {
-          const beamable = sl.ev.midi !== null && sl.ev.beats <= 0.55;
+          const beamable = sl.ev.midi !== null && sl.bCount >= 1;
           if (!beamable) { flushBeamRun(); return; }
-          if (run.length && run[0].beatGroup !== sl.beatGroup) flushBeamRun();
+          if (run.length && (run[0].beatGroup !== sl.beatGroup || run[0].ev.tuplet !== sl.ev.tuplet)) flushBeamRun();
           run.push(sl);
         });
         flushBeamRun();
 
-        slots.forEach(sl => {
-          const { ev, eIdx, nx, ny, sp } = sl;
+        // Render each note / rest slot
+        slots.forEach((sl, sIdx) => {
+          const { ev, eIdx, nx, ny, sp, bCount } = sl;
           const isSelected = ev.sourceIdx >= 0 && ev.sourceIdx === selectedSourceIdx;
           const isActive = ev.sourceIdx >= 0 && ev.sourceIdx === activeSourceIdx;
           const cls = ['score-ev'];
@@ -1205,23 +1479,31 @@
           if (isActive) cls.push('is-active');
 
           if (ev.midi === null) {
-            // Render rest
+            // Render all 7 rest glyphs (1, 2, 4, 8, 16, 32, 64) + single/double dots
             const ry = staffTop + 20;
-            out.push(`<g class="${cls.join(' ')} score-rest" data-source-idx="${ev.sourceIdx}">`);
-            if (ev.beats >= 3.5) {
-              out.push(`<rect x="${nx - 5}" y="${staffTop + 10}" width="10" height="4.5" class="rest-fill" />`);
-            } else if (ev.beats >= 1.75) {
-              out.push(`<rect x="${nx - 5}" y="${staffTop + 15.5}" width="10" height="4.5" class="rest-fill" />`);
-            } else if (ev.beats >= 0.875) {
+            out.push(`<g class="${cls.join(' ')} score-rest" data-source-idx="${ev.sourceIdx}" data-base="${ev.base}" tabindex="0" role="button" aria-label="休止符 ${formatRhythmLabel(ev)}">`);
+            if (ev.base === 1) {
+              out.push(`<rect x="${nx - 5.5}" y="${staffTop + 10}" width="11" height="4.8" class="rest-fill" />`);
+            } else if (ev.base === 2) {
+              out.push(`<rect x="${nx - 5.5}" y="${staffTop + 15.2}" width="11" height="4.8" class="rest-fill" />`);
+            } else if (ev.base === 4) {
               out.push(`<path d="M ${nx - 2} ${ry - 11} L ${nx + 3} ${ry - 4} L ${nx - 2} ${ry + 2} C ${nx + 3} ${ry + 5} ${nx + 3} ${ry + 9} ${nx - 1} ${ry + 11}" class="rest-stroke" fill="none" />`);
-            } else if (ev.beats >= 0.375) {
-              out.push(`<circle cx="${nx - 1.5}" cy="${ry - 3}" r="2.2" class="rest-fill" /><path d="M ${nx - 1} ${ry - 2} Q ${nx + 4} ${ry - 3} ${nx + 3} ${ry - 6} L ${nx - 2} ${ry + 9}" class="rest-stroke" fill="none" />`);
             } else {
-              out.push(`<circle cx="${nx - 1.5}" cy="${ry - 6}" r="2" class="rest-fill" /><circle cx="${nx - 3}" cy="${ry + 1}" r="2" class="rest-fill" /><path d="M ${nx + 3} ${ry - 8} L ${nx - 3} ${ry + 11}" class="rest-stroke" fill="none" />`);
+              // 8th (1 hook), 16th (2 hooks), 32nd (3 hooks), 64th (4 hooks)
+              const hooks = beamCountForBase(ev.base);
+              const topY = ry - 6 - (hooks - 1) * 2.5;
+              const botY = ry + 10 + (hooks > 2 ? 3 : 0);
+              out.push(`<line x1="${nx + 3.2}" y1="${topY}" x2="${nx - 3.2}" y2="${botY}" class="rest-stroke" />`);
+              for (let h = 0; h < hooks; h++) {
+                const hy = topY + 2 + h * 5.2;
+                const hx = nx + 2.2 - h * 1.4;
+                out.push(`<circle cx="${(hx - 3.4).toFixed(1)}" cy="${hy.toFixed(1)}" r="1.9" class="rest-fill" />`);
+                out.push(`<path d="M ${(hx - 2.6).toFixed(1)} ${(hy + 0.5).toFixed(1)} Q ${hx.toFixed(1)} ${(hy + 1.5).toFixed(1)} ${(hx + 1.5).toFixed(1)} ${(hy - 1.5).toFixed(1)}" class="rest-stroke" fill="none" />`);
+              }
             }
-            if (ev.beats === 3 || ev.beats === 1.5 || ev.beats === 0.75) {
-              out.push(`<circle cx="${nx + 9}" cy="${ry - 5}" r="1.8" class="note-dot" />`);
-            }
+            if (ev.dots >= 1) out.push(`<circle cx="${nx + 9}" cy="${ry - 5}" r="1.7" class="note-dot" />`);
+            if (ev.dots >= 2) out.push(`<circle cx="${nx + 13.5}" cy="${ry - 5}" r="1.7" class="note-dot" />`);
+            out.push(`<rect x="${nx - 10}" y="${staffTop}" width="20" height="${staffH}" fill="transparent" />`);
             out.push('</g>');
             return;
           }
@@ -1229,7 +1511,6 @@
           const outOfRange = ev.midi < TREBLE_MIN_MIDI;
           if (outOfRange) cls.push('is-oor');
 
-          // Accidental check
           const expected = activeAcc.has(sp.step) ? activeAcc.get(sp.step) : keyAlter[sp.letterIdx];
           let accChar = '';
           if (sp.acc !== expected) {
@@ -1237,7 +1518,7 @@
             activeAcc.set(sp.step, sp.acc);
           }
 
-          out.push(`<g class="${cls.join(' ')} score-note" data-source-idx="${ev.sourceIdx}" data-midi="${ev.midi}" tabindex="0" role="button" aria-label="${sp.name} ${ev.beats} 拍">`);
+          out.push(`<g class="${cls.join(' ')} score-note" data-source-idx="${ev.sourceIdx}" data-midi="${ev.midi}" data-base="${ev.base}" tabindex="0" role="button" aria-label="${sp.name} ${formatRhythmLabel(ev)}">`);
 
           // Ledger lines
           if (sp.step <= 28) {
@@ -1252,29 +1533,30 @@
             }
           }
 
-          // Accidental symbol
-          if (accChar) {
-            out.push(`<text x="${nx - 15}" y="${ny + 4.5}" class="note-acc">${accChar}</text>`);
+          if (accChar) out.push(`<text x="${nx - 15}" y="${ny + 4.5}" class="note-acc">${accChar}</text>`);
+
+          // Notehead (whole / half hollow, quarter..64th solid)
+          const hollow = ev.base <= 2;
+          if (ev.base === 1) {
+            out.push(`<ellipse cx="${nx}" cy="${ny}" rx="6.6" ry="4.3" class="note-head-hollow" />`);
+          } else {
+            out.push(`<ellipse cx="${nx}" cy="${ny}" rx="5.8" ry="4.1" transform="rotate(-22 ${nx} ${ny})" class="${hollow ? 'note-head-hollow' : 'note-head'}" />`);
           }
 
-          // Notehead
-          const hollow = ev.beats >= 1.75;
-          out.push(`<ellipse cx="${nx}" cy="${ny}" rx="5.8" ry="4.1" transform="rotate(-22 ${nx} ${ny})" class="${hollow ? 'note-head-hollow' : 'note-head'}" />`);
+          // Single & double augmentation dots
+          const dotY = (sp.step % 2 === 0) ? ny - 3.5 : ny;
+          if (ev.dots >= 1) out.push(`<circle cx="${nx + 9.5}" cy="${dotY}" r="1.75" class="note-dot" />`);
+          if (ev.dots >= 2) out.push(`<circle cx="${nx + 14.2}" cy="${dotY}" r="1.75" class="note-dot" />`);
 
-          // Augmentation dot
-          const dotted = ev.beats === 3 || ev.beats === 1.5 || ev.beats === 0.75;
-          if (dotted) {
-            const dotY = (sp.step % 2 === 0) ? ny - 3.5 : ny;
-            out.push(`<circle cx="${nx + 9.5}" cy="${dotY}" r="1.8" class="note-dot" />`);
-          }
-
-          // Stem + flags (or beamed stem)
+          // Stem + 1..4 flags (when not whole note)
           const bGrp = beamOfSlot.get(eIdx);
-          if (ev.beats < 3.75) {
-            const stemUp = bGrp ? bGrp.stemUp : (sp.step < 34);
+          const stemUp = bGrp ? bGrp.stemUp : (sp.step < 34);
+          sl.stemUp = stemUp;
+          if (ev.base >= 2) {
             const sx = stemUp ? nx + 5.2 : nx - 5.2;
             const sy1 = ny;
-            let sy2 = stemUp ? ny - 30 : ny + 30;
+            const flagStemLen = bCount >= 4 ? 38 : (bCount >= 3 ? 34 : 30);
+            let sy2 = stemUp ? ny - flagStemLen : ny + flagStemLen;
             if (bGrp) {
               const spanX = Math.max(1, bGrp.lastX - bGrp.firstX);
               const t = (sx - bGrp.firstX) / spanX;
@@ -1282,23 +1564,63 @@
             }
             out.push(`<line x1="${sx}" y1="${sy1}" x2="${sx}" y2="${sy2}" class="note-stem" />`);
 
-            // Flags only when NOT in a beam group
-            if (!bGrp) {
-              const flags = ev.beats <= 0.3 ? 2 : (ev.beats <= 0.8 ? 1 : 0);
-              for (let fl = 0; fl < flags; fl++) {
-                const fy = stemUp ? sy2 + fl * 6 : sy2 - fl * 6;
+            if (!bGrp && bCount > 0) {
+              const flagStep = bCount >= 4 ? 4.8 : 5.6;
+              for (let fl = 0; fl < bCount; fl++) {
+                const fy = stemUp ? sy2 + fl * flagStep : sy2 - fl * flagStep;
                 if (stemUp) {
-                  out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy + 4} ${sx + 9} ${fy + 11} ${sx + 5} ${fy + 16}" class="note-flag" fill="none" />`);
+                  out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy + 3.5} ${sx + 9} ${fy + 9.5} ${sx + 5} ${fy + 14}" class="note-flag" fill="none" />`);
                 } else {
-                  out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy - 4} ${sx + 9} ${fy - 11} ${sx + 5} ${fy - 16}" class="note-flag" fill="none" />`);
+                  out.push(`<path d="M ${sx} ${fy} C ${sx + 7} ${fy - 3.5} ${sx + 9} ${fy - 9.5} ${sx + 5} ${fy - 14}" class="note-flag" fill="none" />`);
                 }
               }
             }
           }
 
+          // Articulation mark (placed cleanly on notehead side opposite stem, or above staff for fermata)
+          if (ev.artic) {
+            const oppDir = stemUp ? 1 : -1;
+            const ay = ny + oppDir * 12;
+            if (ev.artic === 'staccato') {
+              out.push(`<circle cx="${nx}" cy="${ay}" r="2.1" class="score-artic-fill" />`);
+            } else if (ev.artic === 'accent') {
+              out.push(`<path d="M ${nx - 5.5} ${ay - 3} L ${nx + 5.5} ${ay} L ${nx - 5.5} ${ay + 3}" class="score-artic-stroke" fill="none" />`);
+            } else if (ev.artic === 'tenuto') {
+              out.push(`<line x1="${nx - 5.5}" y1="${ay}" x2="${nx + 5.5}" y2="${ay}" class="score-artic-stroke" />`);
+            } else if (ev.artic === 'marcato') {
+              out.push(`<path d="M ${nx - 4.5} ${ay + 3} L ${nx} ${ay - 4.5} L ${nx + 4.5} ${ay + 3}" class="score-artic-stroke" fill="none" />`);
+            } else if (ev.artic === 'fermata') {
+              const fy = Math.min(staffTop - 10, ny - 16);
+              out.push(`<path d="M ${nx - 8.5} ${fy + 3} A 8.5 7 0 0 1 ${nx + 8.5} ${fy + 3}" class="score-artic-stroke" fill="none" />`);
+              out.push(`<circle cx="${nx}" cy="${fy + 1.5}" r="1.7" class="score-artic-fill" />`);
+            }
+          }
+
+          // Bowing (down-bow ⊓ / up-bow ∨) & Fingering (0-4) above staff
+          let topMarkY = Math.min(staffTop - 12, ny - (stemUp ? 36 : 16));
+          if (ev.artic === 'fermata') topMarkY -= 12;
+          if (ev.bow === 'down') {
+            out.push(`<path d="M ${nx - 4.5} ${topMarkY + 3} V ${topMarkY - 4} H ${nx + 4.5} V ${topMarkY + 3}" class="score-bow" fill="none" />`);
+            out.push(`<line x1="${nx - 4.5}" y1="${topMarkY - 3}" x2="${nx + 4.5}" y2="${topMarkY - 3}" class="score-bow-thick" />`);
+            topMarkY -= 12;
+          } else if (ev.bow === 'up') {
+            out.push(`<path d="M ${nx - 4} ${topMarkY - 5} L ${nx} ${topMarkY + 4} L ${nx + 4} ${topMarkY - 5}" class="score-bow" fill="none" />`);
+            topMarkY -= 12;
+          }
+          if (ev.finger) {
+            out.push(`<text x="${nx}" y="${topMarkY}" text-anchor="middle" class="score-finger">${ev.finger}</text>`);
+          }
+
+          // Dynamic marking (ppp..fff / sfz) below staff
+          if (ev.dyn) {
+            const dy = Math.max(staffTop + staffH + 20, ny + 22);
+            out.push(`<text x="${nx}" y="${dy}" text-anchor="middle" class="score-dyn">${escXml(ev.dyn)}</text>`);
+          }
+
           // Tie arc to next note
           if (ev.tieNext) {
-            const tieSpan = Math.min(34, (weights[eIdx] / sumW) * usable * 0.88);
+            const nextSl = slots[sIdx + 1];
+            const tieSpan = nextSl ? Math.max(12, nextSl.nx - nx - 10) : Math.min(34, (weights[eIdx] / sumW) * usable * 0.85);
             const curveDir = sp.step < 34 ? 1 : -1;
             const ty = ny + curveDir * 7;
             out.push(`<path d="M ${nx + 5} ${ty} Q ${nx + 5 + tieSpan / 2} ${ty + curveDir * 8} ${nx + 5 + tieSpan} ${ty}" class="note-tie" fill="none" />`);
@@ -1307,42 +1629,61 @@
           // Optional helper label below staff (Note name or Jianpu)
           if (labelMode !== 'none') {
             const lbl = labelMode === 'jianpu' ? jianpuLabel(ev.midi, keyObj) : sp.name;
-            const ly = Math.max(staffTop + staffH + 22, ny + 18);
+            const ly = staffTop + staffH + (ev.dyn || ev.hairpin ? 36 : 22);
             out.push(`<text x="${nx}" y="${ly}" text-anchor="middle" class="note-label">${lbl}</text>`);
           }
 
-          // Invisible wider click target
-          out.push(`<rect x="${nx - 10}" y="${ny - 16}" width="20" height="32" fill="transparent" />`);
+          // Invisible wider click/drag target
+          out.push(`<rect x="${nx - 10}" y="${ny - 18}" width="20" height="36" fill="transparent" />`);
           out.push('</g>');
         });
 
-        // Draw beam bars connecting beamed 1/8 & 1/16 groups
+        // Draw multi-level beams (1st = 8th, 2nd = 16th, 3rd = 32nd, 4th = 64th!)
         beamGroups.forEach(grp => {
-          out.push(`<line x1="${grp.firstX}" y1="${grp.y1}" x2="${grp.lastX}" y2="${grp.y2}" class="score-beam" />`);
-          // Secondary beam for consecutive 1/16 notes
-          const dir = grp.stemUp ? 5.5 : -5.5;
+          const dir = grp.stemUp ? 4.8 : -4.8;
           const spanX = Math.max(1, grp.lastX - grp.firstX);
-          for (let i = 0; i < grp.slots.length; i++) {
-            const cur = grp.slots[i];
-            if (cur.ev.beats > 0.3) continue;
-            const next = grp.slots[i + 1];
-            const sx1 = cur.nx + (grp.stemUp ? 5.2 : -5.2);
-            const t1 = (sx1 - grp.firstX) / spanX;
-            const by1 = grp.y1 + t1 * (grp.y2 - grp.y1) + dir;
-            if (next && next.ev.beats <= 0.3) {
-              const sx2 = next.nx + (grp.stemUp ? 5.2 : -5.2);
-              const t2 = (sx2 - grp.firstX) / spanX;
-              const by2 = grp.y1 + t2 * (grp.y2 - grp.y1) + dir;
-              out.push(`<line x1="${sx1}" y1="${by1}" x2="${sx2}" y2="${by2}" class="score-beam" />`);
-            } else if (i === 0 || grp.slots[i - 1].ev.beats > 0.3) {
-              // Short stub beamlet for lone sixteenth inside an eighth group
-              const stub = (i === grp.slots.length - 1 ? -9 : 9);
-              out.push(`<line x1="${sx1}" y1="${by1}" x2="${sx1 + stub}" y2="${by1}" class="score-beam" />`);
+          // Level 1 primary beam spans entire group
+          out.push(`<line x1="${grp.firstX}" y1="${grp.y1}" x2="${grp.lastX}" y2="${grp.y2}" class="score-beam" />`);
+          for (let lvl = 2; lvl <= grp.maxBeams; lvl++) {
+            const offset = dir * (lvl - 1);
+            for (let i = 0; i < grp.slots.length; i++) {
+              const cur = grp.slots[i];
+              if (cur.bCount < lvl) continue;
+              const next = grp.slots[i + 1];
+              const sx1 = cur.nx + (grp.stemUp ? 5.2 : -5.2);
+              const t1 = (sx1 - grp.firstX) / spanX;
+              const by1 = grp.y1 + t1 * (grp.y2 - grp.y1) + offset;
+              if (next && next.bCount >= lvl) {
+                const sx2 = next.nx + (grp.stemUp ? 5.2 : -5.2);
+                const t2 = (sx2 - grp.firstX) / spanX;
+                const by2 = grp.y1 + t2 * (grp.y2 - grp.y1) + offset;
+                out.push(`<line x1="${sx1}" y1="${by1}" x2="${sx2}" y2="${by2}" class="score-beam score-beam-sub" />`);
+              } else if (i === 0 || grp.slots[i - 1].bCount < lvl) {
+                const stub = (i === grp.slots.length - 1 ? -8 : 8);
+                out.push(`<line x1="${sx1}" y1="${by1}" x2="${sx1 + stub}" y2="${by1}" class="score-beam score-beam-sub" />`);
+              }
             }
           }
         });
 
-        // Barline at end of measure
+        // Draw triplet brackets + italic '3' over consecutive tuplet===3 runs (grouped by up to 3)
+        let ti = 0;
+        while (ti < slots.length) {
+          if (slots[ti].ev.tuplet !== 3) { ti++; continue; }
+          let tj = ti;
+          while (tj + 1 < slots.length && slots[tj + 1].ev.tuplet === 3 && (tj - ti + 1) < 3) tj++;
+          const first = slots[ti], last = slots[tj];
+          const midX = (first.nx + last.nx) / 2;
+          const minY = Math.min(staffTop - 14, ...slots.slice(ti, tj + 1).map(s => s.ny - 34));
+          const x1 = first.nx - 6, x2 = last.nx + 6;
+          if (tj > ti) {
+            out.push(`<path d="M ${x1} ${minY + 5} V ${minY} H ${midX - 7} M ${midX + 7} ${minY} H ${x2} V ${minY + 5}" class="score-tuplet-bracket" fill="none" />`);
+          }
+          out.push(`<text x="${midX}" y="${minY + 3.5}" text-anchor="middle" class="score-tuplet-num">3</text>`);
+          ti = tj + 1;
+        }
+
+        // Barline
         if (isLastOverall) {
           out.push(`<line x1="${bxEnd - 4}" y1="${staffTop}" x2="${bxEnd - 4}" y2="${staffTop + staffH}" class="bar-line" />`);
           out.push(`<line x1="${bxEnd}" y1="${staffTop}" x2="${bxEnd}" y2="${staffTop + staffH}" class="bar-line-final" />`);
@@ -1350,13 +1691,50 @@
           out.push(`<line x1="${bxEnd}" y1="${staffTop}" x2="${bxEnd}" y2="${staffTop + staffH}" class="bar-line" />`);
         }
       });
+
+      // System-level Hairpins (cresc < / dim >) below staff
+      let hi = 0;
+      while (hi < sysSlots.length) {
+        const hp = sysSlots[hi].ev.hairpin;
+        if (hp !== 'cresc' && hp !== 'dim') { hi++; continue; }
+        let hj = hi;
+        while (hj + 1 < sysSlots.length && sysSlots[hj + 1].ev.hairpin === hp) hj++;
+        const x1 = sysSlots[hi].nx - 6;
+        const x2 = Math.max(x1 + 22, sysSlots[hj].nx + 10);
+        const hy = staffTop + staffH + 22;
+        if (hp === 'cresc') {
+          out.push(`<path d="M ${x2} ${hy - 4.5} L ${x1} ${hy} L ${x2} ${hy + 4.5}" class="score-hairpin" fill="none" />`);
+        } else {
+          out.push(`<path d="M ${x1} ${hy - 4.5} L ${x2} ${hy} L ${x1} ${hy + 4.5}" class="score-hairpin" fill="none" />`);
+        }
+        hi = hj + 1;
+      }
+
+      // System-level Slur phrase arcs across consecutive slurred pitched notes
+      let si = 0;
+      while (si < sysSlots.length) {
+        if (!sysSlots[si].ev.slur || sysSlots[si].ev.midi === null) { si++; continue; }
+        let sj = si;
+        while (sj + 1 < sysSlots.length && sysSlots[sj + 1].ev.slur && sysSlots[sj + 1].ev.midi !== null) sj++;
+        if (sj > si) {
+          const sFirst = sysSlots[si], sLast = sysSlots[sj];
+          const avgStemUp = sysSlots.slice(si, sj + 1).filter(s => s.stemUp).length >= (sj - si + 1) / 2;
+          const dir = avgStemUp ? 1 : -1; // curve opposite stems
+          const y1 = sFirst.ny + dir * 10;
+          const y2 = sLast.ny + dir * 10;
+          const ctrlY = (dir > 0 ? Math.max(y1, y2) : Math.min(y1, y2)) + dir * 12;
+          const midX = (sFirst.nx + sLast.nx) / 2;
+          out.push(`<path d="M ${sFirst.nx} ${y1} Q ${midX} ${ctrlY} ${sLast.nx} ${y2}" class="score-slur" fill="none" />`);
+        }
+        si = sj + 1;
+      }
     });
 
     out.push('</svg>');
     return out.join('');
   }
 
-  /* ---------------- Standard MIDI File (SMF Type 0) Exporter ---------------- */
+  /* ---------------- Standard MIDI File (SMF Type 0) Exporter (Expression-Aware!) ---------------- */
   function encodeVarLen(val) {
     let v = Math.max(0, Math.floor(val));
     const bytes = [v & 0x7f];
@@ -1371,41 +1749,282 @@
     const mpqn = Math.round(60000000 / bpm);
     const track = [];
 
-    // Tempo meta event
     track.push(0x00, 0xff, 0x51, 0x03, (mpqn >> 16) & 0xff, (mpqn >> 8) & 0xff, mpqn & 0xff);
-    // Program change channel 0 -> 0 (Acoustic Grand Piano, universal default)
     track.push(0x00, 0xc0, 0);
 
+    const resolved = resolvePlaybackEvents(events, shift);
     let pendingDelta = 0;
-    events.forEach(ev => {
+    resolved.forEach(ev => {
       const ticks = Math.max(1, Math.round(ev.beats * tpq));
       if (ev.midi === null) {
         pendingDelta += ticks;
         return;
       }
-      const note = Math.max(24, Math.min(108, Math.round(ev.midi + shift)));
-      const durTicks = Math.max(1, Math.round(ticks * 0.92));
-      const gapTicks = ticks - durTicks;
-      track.push(...encodeVarLen(pendingDelta), 0x90, note, 92);
-      track.push(...encodeVarLen(durTicks), 0x80, note, 0);
+      const durTicks = Math.max(1, Math.round(ticks * ev.gate));
+      const gapTicks = Math.max(0, ticks - durTicks);
+      track.push(...encodeVarLen(pendingDelta), 0x90, ev.midi, ev.vel);
+      track.push(...encodeVarLen(durTicks), 0x80, ev.midi, 0);
       pendingDelta = gapTicks;
     });
-    // End of track
     track.push(...encodeVarLen(pendingDelta), 0xff, 0x2f, 0x00);
 
     const header = [
-      0x4d, 0x54, 0x68, 0x64, // MThd
-      0x00, 0x00, 0x00, 0x06, // length 6
-      0x00, 0x00,             // format 0
-      0x00, 0x01,             // 1 track
+      0x4d, 0x54, 0x68, 0x64,
+      0x00, 0x00, 0x00, 0x06,
+      0x00, 0x00, 0x00, 0x01,
       (tpq >> 8) & 0xff, tpq & 0xff
     ];
     const len = track.length;
     const trkHeader = [
-      0x4d, 0x54, 0x72, 0x6b, // MTrk
+      0x4d, 0x54, 0x72, 0x6b,
       (len >> 24) & 0xff, (len >> 16) & 0xff, (len >> 8) & 0xff, len & 0xff
     ];
     return new Uint8Array([...header, ...trkHeader, ...track]);
+  }
+
+  /* ---------------- MusicXML 3.1 Exporter & Importer + MIDI Importer ---------------- */
+  const XML_TYPE_MAP = { 1: 'whole', 2: 'half', 4: 'quarter', 8: 'eighth', 16: '16th', 32: '32nd', 64: '64th' };
+  const XML_TYPE_TO_BASE = { whole: 1, half: 2, quarter: 4, eighth: 8, '16th': 16, '32nd': 32, '64th': 64 };
+
+  function exportMusicXml(events, opts) {
+    opts = opts || {};
+    const keyObj = KEY_MAP[opts.keyId] || KEY_MAP.C;
+    const ts = TIME_SIGS[opts.timeSig] || TIME_SIGS['4/4'];
+    const bpm = Math.max(40, Math.min(220, Number(opts.bpm) || 100));
+    const title = opts.title || 'Untitled Score';
+    const measures = buildMeasures(events, opts.timeSig || '4/4', opts.transposeSemitones || 0);
+    const divisions = TICKS_PER_BEAT; // 192 divisions per quarter note -> exact for 64th & triplets!
+
+    const out = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
+      '<score-partwise version="3.1">',
+      `  <work><work-title>${escXml(title)}</work-title></work>`,
+      '  <part-list><score-part id="P1"><part-name>Melody</part-name></score-part></part-list>',
+      '  <part id="P1">'
+    ];
+
+    measures.forEach((bar, mIdx) => {
+      out.push(`    <measure number="${mIdx + 1}">`);
+      if (mIdx === 0) {
+        out.push('      <attributes>');
+        out.push(`        <divisions>${divisions}</divisions>`);
+        out.push(`        <key><fifths>${keyObj.fifths}</fifths></key>`);
+        out.push(`        <time><beats>${ts.top || ts.beats}</beats><beat-type>${ts.bottom || ts.unit}</beat-type></time>`);
+        out.push('        <clef><sign>G</sign><line>2</line></clef>');
+        out.push('      </attributes>');
+        out.push(`      <direction placement="above"><sound tempo="${bpm}"/></direction>`);
+      }
+      bar.forEach(ev => {
+        if (ev.dyn) {
+          out.push(`      <direction placement="below"><direction-type><dynamics><${ev.dyn}/></dynamics></direction-type></direction>`);
+        }
+        const durTicks = ev.ticks || rhythmToTicks(ev.base, ev.dots, ev.tuplet);
+        out.push('      <note>');
+        if (ev.midi === null) {
+          out.push('        <rest/>');
+        } else {
+          const sp = midiToSpell(ev.midi, keyObj.flats);
+          out.push(`        <pitch><step>${sp.letter}</step>${sp.acc ? `<alter>${sp.acc}</alter>` : ''}<octave>${sp.octave}</octave></pitch>`);
+        }
+        out.push(`        <duration>${durTicks}</duration>`);
+        if (ev.tiePrev) out.push('        <tie type="stop"/>');
+        if (ev.tieNext) out.push('        <tie type="start"/>');
+        out.push(`        <type>${XML_TYPE_MAP[ev.base] || 'quarter'}</type>`);
+        for (let d = 0; d < (ev.dots || 0); d++) out.push('        <dot/>');
+        if (ev.tuplet === 3) {
+          out.push('        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>');
+        }
+        const nots = [];
+        if (ev.tiePrev) nots.push('<tied type="stop"/>');
+        if (ev.tieNext) nots.push('<tied type="start"/>');
+        if (ev.artic === 'fermata') nots.push('<fermata/>');
+        else if (ev.artic) {
+          const xmlArt = ev.artic === 'marcato' ? 'strong-accent' : ev.artic;
+          nots.push(`<articulations><${xmlArt}/></articulations>`);
+        }
+        const tech = [];
+        if (ev.bow === 'down') tech.push('<down-bow/>');
+        else if (ev.bow === 'up') tech.push('<up-bow/>');
+        if (ev.finger) tech.push(`<fingering>${ev.finger}</fingering>`);
+        if (tech.length) nots.push(`<technical>${tech.join('')}</technical>`);
+        if (nots.length) out.push(`        <notations>${nots.join('')}</notations>`);
+        out.push('      </note>');
+      });
+      out.push('    </measure>');
+    });
+
+    out.push('  </part>', '</score-partwise>');
+    return out.join('\n');
+  }
+
+  function parseMusicXml(xmlText) {
+    if (typeof DOMParser === 'undefined') return null;
+    const doc = new DOMParser().parseFromString(String(xmlText || ''), 'application/xml');
+    if (!doc || doc.querySelector('parsererror')) return null;
+    const titleEl = doc.querySelector('work-title') || doc.querySelector('movement-title');
+    const title = titleEl ? titleEl.textContent.trim() : '';
+    const fifthsEl = doc.querySelector('key > fifths');
+    const fifths = fifthsEl ? parseInt(fifthsEl.textContent, 10) : 0;
+    const keyObj = KEYS.find(k => k.fifths === fifths) || KEY_MAP.C;
+    const beatsEl = doc.querySelector('time > beats');
+    const beatTypeEl = doc.querySelector('time > beat-type');
+    let timeSig = '4/4';
+    if (beatsEl && beatTypeEl) {
+      const cand = `${beatsEl.textContent.trim()}/${beatTypeEl.textContent.trim()}`;
+      if (TIME_SIGS[cand]) timeSig = cand;
+    }
+    const soundEl = doc.querySelector('sound[tempo]');
+    const bpm = soundEl ? Math.max(40, Math.min(220, Math.round(Number(soundEl.getAttribute('tempo')) || 100))) : 100;
+
+    const part = doc.querySelector('part');
+    if (!part) return null;
+    let divisions = 1;
+    let pendingDyn = '';
+    const events = [];
+    const pcMap = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+    part.querySelectorAll('measure').forEach(meas => {
+      const divEl = meas.querySelector('attributes > divisions');
+      if (divEl) divisions = Math.max(1, parseInt(divEl.textContent, 10) || 1);
+      Array.from(meas.children).forEach(child => {
+        const tag = child.tagName.toLowerCase();
+        if (tag === 'direction') {
+          const dynNode = child.querySelector('dynamics');
+          if (dynNode && dynNode.firstElementChild) {
+            const dName = dynNode.firstElementChild.tagName.toLowerCase();
+            if (DYNAMICS.includes(dName)) pendingDyn = dName;
+          }
+          return;
+        }
+        if (tag !== 'note') return;
+        if (child.querySelector('chord') || child.querySelector('grace')) return; // lead monophonic voice
+        const voiceEl = child.querySelector('voice');
+        if (voiceEl && voiceEl.textContent.trim() !== '1') return;
+
+        let midi = null;
+        if (!child.querySelector('rest')) {
+          const stepEl = child.querySelector('pitch > step');
+          const octEl = child.querySelector('pitch > octave');
+          if (!stepEl || !octEl) return;
+          const alterEl = child.querySelector('pitch > alter');
+          const pc = pcMap[stepEl.textContent.trim().toUpperCase()] ?? 0;
+          const alter = alterEl ? parseInt(alterEl.textContent, 10) || 0 : 0;
+          const oct = parseInt(octEl.textContent, 10);
+          midi = (oct + 1) * 12 + pc + alter;
+        }
+        const typeEl = child.querySelector('type');
+        const typeStr = typeEl ? typeEl.textContent.trim().toLowerCase() : '';
+        const dots = Math.min(2, child.querySelectorAll('dot').length);
+        const tmActual = child.querySelector('time-modification > actual-notes');
+        const tuplet = (tmActual && parseInt(tmActual.textContent, 10) === 3) ? 3 : 0;
+        let base = XML_TYPE_TO_BASE[typeStr];
+        if (!base) {
+          const durEl = child.querySelector('duration');
+          const rawBeats = durEl ? (Number(durEl.textContent) / divisions) : 1;
+          const inf = inferRhythmFromBeats(rawBeats);
+          base = inf.base;
+        }
+
+        let artic = '';
+        if (child.querySelector('fermata')) artic = 'fermata';
+        else if (child.querySelector('articulations > staccato')) artic = 'staccato';
+        else if (child.querySelector('articulations > strong-accent')) artic = 'marcato';
+        else if (child.querySelector('articulations > accent')) artic = 'accent';
+        else if (child.querySelector('articulations > tenuto')) artic = 'tenuto';
+
+        let bow = '';
+        if (child.querySelector('technical > down-bow')) bow = 'down';
+        else if (child.querySelector('technical > up-bow')) bow = 'up';
+        const finEl = child.querySelector('technical > fingering');
+        const finger = finEl ? finEl.textContent.trim() : '';
+        const tieStart = !!child.querySelector('tie[type="start"]');
+
+        events.push(normalizeEvent({ midi, base, dots, tuplet, dyn: pendingDyn, artic, tie: tieStart, bow, finger }));
+        pendingDyn = '';
+      });
+    });
+
+    return { title, bpm, timeSig, keyId: keyObj.id, events };
+  }
+
+  function parseMidiBytes(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (u8.length < 14 || String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'MThd') return null;
+    const tpq = (u8[12] << 8) | u8[13];
+    if (!tpq || (tpq & 0x8000)) return null;
+
+    let pos = 14;
+    let bpm = 100;
+    const rawNotes = [];
+    while (pos + 8 <= u8.length) {
+      const id = String.fromCharCode(u8[pos], u8[pos + 1], u8[pos + 2], u8[pos + 3]);
+      const trkLen = ((u8[pos + 4] << 24) >>> 0) | (u8[pos + 5] << 16) | (u8[pos + 6] << 8) | u8[pos + 7];
+      pos += 8;
+      const end = Math.min(u8.length, pos + trkLen);
+      if (id !== 'MTrk') { pos = end; continue; }
+
+      let tick = 0;
+      let running = 0;
+      const active = new Map();
+      while (pos < end) {
+        let delta = 0, b = 0;
+        do { b = u8[pos++]; delta = (delta << 7) | (b & 0x7f); } while ((b & 0x80) && pos < end);
+        tick += delta;
+        if (pos >= end) break;
+        let status = u8[pos];
+        if (status & 0x80) { pos++; if (status < 0xf0) running = status; } else { status = running; }
+
+        if (status === 0xff) {
+          const metaType = u8[pos++];
+          let mLen = 0;
+          do { b = u8[pos++]; mLen = (mLen << 7) | (b & 0x7f); } while ((b & 0x80) && pos < end);
+          if (metaType === 0x51 && mLen === 3 && pos + 3 <= end) {
+            const mpqn = (u8[pos] << 16) | (u8[pos + 1] << 8) | u8[pos + 2];
+            if (mpqn > 0) bpm = Math.max(40, Math.min(220, Math.round(60000000 / mpqn)));
+          }
+          pos += mLen;
+        } else if (status === 0xf0 || status === 0xf7) {
+          let sLen = 0;
+          do { b = u8[pos++]; sLen = (sLen << 7) | (b & 0x7f); } while ((b & 0x80) && pos < end);
+          pos += sLen;
+        } else {
+          const type = status & 0xf0;
+          const d1 = u8[pos++];
+          const d2 = (type === 0xc0 || type === 0xd0) ? 0 : u8[pos++];
+          if (type === 0x90 && d2 > 0) {
+            active.set(d1, { startTick: tick, vel: d2 });
+          } else if (type === 0x80 || (type === 0x90 && d2 === 0)) {
+            const st = active.get(d1);
+            if (st) {
+              active.delete(d1);
+              const durBeats = Math.max(0.0625, (tick - st.startTick) / tpq);
+              rawNotes.push({ midi: d1, startBeat: st.startTick / tpq, beats: durBeats, vel: st.vel });
+            }
+          }
+        }
+      }
+      pos = end;
+    }
+
+    if (!rawNotes.length) return null;
+    // Monophonic skyline selection if polyphonic MIDI
+    rawNotes.sort((a, b) => a.startBeat - b.startBeat || b.midi - a.midi);
+    const events = [];
+    let cursor = rawNotes[0].startBeat;
+    rawNotes.forEach(n => {
+      if (n.startBeat < cursor - 0.05) return; // skip simultaneous lower harmony note
+      const gap = n.startBeat - cursor;
+      if (gap >= 0.12) {
+        decomposeTicks(Math.round(gap * TICKS_PER_BEAT)).forEach(p => events.push(normalizeEvent({ midi: null, base: p.base, dots: p.dots })));
+        cursor = n.startBeat;
+      }
+      const inf = inferRhythmFromBeats(n.beats);
+      events.push(normalizeEvent({ midi: n.midi, base: inf.base, dots: inf.dots, tuplet: inf.tuplet }));
+      cursor = n.startBeat + inf.beats;
+    });
+    const keyObj = detectKey(events);
+    return { bpm, timeSig: '4/4', keyId: keyObj.id, events };
   }
 
   /* ---------------- Pause Blog Floating Player Helper ---------------- */
@@ -1465,17 +2084,38 @@
     const rangeHint = el('score-range-hint');
     const noteEditorBar = el('score-note-editor');
     const noteEditorLabel = el('score-note-editor-label');
+    const fingerSelect = el('score-finger-select');
+    const undoBtn = el('score-undo-btn');
+    const redoBtn = el('score-redo-btn');
+
+    const pianoWrap = el('score-piano');
+    const pianoKeysEl = el('score-piano-keys');
+    const pianoOctLabel = el('score-piano-oct-label');
+    const pianoOctDownBtn = el('score-piano-oct-down');
+    const pianoOctUpBtn = el('score-piano-oct-up');
+    const pianoAppendCheck = el('score-piano-append');
+
+    const newBlankBtn = el('score-new-blank');
+    const importScoreInput = el('score-import-input');
+    const draftSelect = el('score-draft-select');
+    const saveDraftBtn = el('score-draft-save');
+    const deleteDraftBtn = el('score-draft-delete');
 
     const playBtn = el('score-play-btn');
+    const playFromSelBtn = el('score-play-from-sel');
     const stopBtn = el('score-stop-btn');
+    const playMetroCheck = el('score-play-metro');
     const speedSelect = el('score-speed');
     const exportMidiBtn = el('score-export-midi');
+    const exportXmlBtn = el('score-export-xml');
     const exportSvgBtn = el('score-export-svg');
     const printBtn = el('score-print-btn');
 
     const notationArea = el('score-notation-text');
     const notationApplyBtn = el('score-notation-apply');
     const statusBar = el('score-status');
+
+    const DRAFTS_KEY = 'chococake-score-drafts-v1';
 
     // Workbench State
     const state = {
@@ -1486,7 +2126,7 @@
       trimEnd: 0,
       rawNotes: [],         // raw analyzed notes { midi, startSec, durationSec }
       contour: [],          // detected pitch contour [{ t, midi }]
-      events: [],           // editable timeline { midi, beats }
+      events: [],           // editable timeline of normalized events
       engineMode: 'ai',     // 'ai' (Basic Pitch) | 'dsp' (YIN + Viterbi)
       sourceMode: 'treble', // 'treble' | 'vocal' | 'mixed'
       bpmLocked: false,
@@ -1500,10 +2140,66 @@
       labelMode: 'none',
       selectedIdx: -1,
       activeIdx: -1,
+      defaultBase: 4,
+      defaultDots: 0,
+      defaultTuplet: 0,
+      pianoBaseOct: 4,      // C4..C6
       isRecording: false,
       isPlayingScore: false,
       isPlayingOrig: false
     };
+
+    const undoStack = [];
+    const redoStack = [];
+    function snapshotEvents() {
+      return JSON.stringify({
+        events: state.events,
+        title: state.title,
+        bpm: state.bpm,
+        timeSig: state.timeSig,
+        keyId: state.keyId,
+        baseKeyId: state.baseKeyId,
+        transpose: state.transpose
+      });
+    }
+    function updateUndoBtns() {
+      if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+      if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+    }
+    function pushUndo() {
+      undoStack.push(snapshotEvents());
+      if (undoStack.length > 60) undoStack.shift();
+      redoStack.length = 0;
+      updateUndoBtns();
+    }
+    function applySnapshot(raw) {
+      try {
+        const s = JSON.parse(raw);
+        state.events = (s.events || []).map(normalizeEvent);
+        state.title = s.title || state.title;
+        state.bpm = s.bpm || state.bpm;
+        state.timeSig = s.timeSig || state.timeSig;
+        state.keyId = s.keyId || state.keyId;
+        state.baseKeyId = s.baseKeyId || state.baseKeyId;
+        state.transpose = Number(s.transpose) || 0;
+        if (state.selectedIdx >= state.events.length) state.selectedIdx = state.events.length - 1;
+        renderScore();
+      } catch (_) {}
+    }
+    function undo() {
+      if (!undoStack.length) return;
+      redoStack.push(snapshotEvents());
+      applySnapshot(undoStack.pop());
+      updateUndoBtns();
+      setStatus('已撤销上一步修改');
+    }
+    function redo() {
+      if (!redoStack.length) return;
+      undoStack.push(snapshotEvents());
+      applySnapshot(redoStack.pop());
+      updateUndoBtns();
+      setStatus('已重做修改');
+    }
 
     let audioCtx = null;
     let origSource = null;
@@ -1547,8 +2243,8 @@
       return `${m}:${r}`;
     }
 
-    /* ---- Synth tone (warm bowed string feel) ---- */
-    function playViolinTone(midi, startTime, durationSec, ctx, gainScale) {
+    /* ---- Synth tone (warm bowed string feel, dynamic & brightness aware) ---- */
+    function playViolinTone(midi, startTime, durationSec, ctx, gainScale, brightScale) {
       if (!ctx || midi === null) return;
       const freq = midiToFreq(midi);
       const osc1 = ctx.createOscillator();
@@ -1560,14 +2256,15 @@
       osc2.type = 'triangle';
       osc1.frequency.setValueAtTime(freq, startTime);
       osc2.frequency.setValueAtTime(freq, startTime);
-      osc2.detune.setValueAtTime(4, startTime); // slight warmth
+      osc2.detune.setValueAtTime(4, startTime);
 
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(Math.min(4800, freq * 4.5), startTime);
+      const br = brightScale || 1.0;
+      filter.frequency.setValueAtTime(Math.min(6400, freq * 4.5 * br), startTime);
       filter.Q.setValueAtTime(1.2, startTime);
 
       const peak = (gainScale || 0.16);
-      const atk = Math.min(0.055, durationSec * 0.22);
+      const atk = Math.min(br > 1.1 ? 0.018 : 0.048, durationSec * 0.22);
       const rel = Math.min(0.08, durationSec * 0.25);
       gain.gain.setValueAtTime(0.0001, startTime);
       gain.gain.linearRampToValueAtTime(peak, startTime + atk);
@@ -1654,25 +2351,55 @@
     function updateNoteEditorBar() {
       if (!noteEditorBar) return;
       const ev = state.events[state.selectedIdx];
-      if (!ev) {
-        noteEditorBar.hidden = true;
-        return;
-      }
       noteEditorBar.hidden = false;
+      noteEditorBar.classList.toggle('has-selection', !!ev);
       const keyObj = KEY_MAP[state.keyId] || KEY_MAP.C;
-      const label = ev.midi === null
-        ? `休止符 · ${ev.beats} 拍`
-        : `${midiToSpell(ev.midi + state.transpose, keyObj.flats).name} · ${ev.beats} 拍`;
-      if (noteEditorLabel) noteEditorLabel.textContent = `已选音符 #${state.selectedIdx + 1}：${label}`;
+      if (!ev) {
+        if (noteEditorLabel) noteEditorLabel.textContent = '点击谱面任意音符开始精修（上下拖动可调音高，或用快捷键 / 钢琴键录谱）';
+      } else {
+        const pitchLabel = ev.midi === null ? '休止符' : midiToSpell(ev.midi + state.transpose, keyObj.flats).name;
+        const extras = [];
+        if (ev.dyn) extras.push(ev.dyn);
+        if (ev.hairpin === 'cresc') extras.push('渐强 <');
+        if (ev.hairpin === 'dim') extras.push('渐弱 >');
+        if (ev.artic) extras.push(ev.artic);
+        if (ev.tie) extras.push('延音线');
+        if (ev.slur) extras.push('连线');
+        if (ev.bow) extras.push(ev.bow === 'down' ? '下弓 ⊓' : '上弓 ∨');
+        if (ev.finger) extras.push(`指法 ${ev.finger}`);
+        if (noteEditorLabel) {
+          noteEditorLabel.textContent = `已选 #${state.selectedIdx + 1}：${pitchLabel} · ${formatRhythmLabel(ev)}${extras.length ? ' · ' + extras.join(' / ') : ''}`;
+        }
+      }
+      // Sync active states across duration, dot, triplet, dynamic, hairpin, articulation, bowing & fingering buttons
+      const activeBase = ev ? ev.base : state.defaultBase;
+      const activeDots = ev ? ev.dots : state.defaultDots;
+      const activeTuplet = ev ? ev.tuplet : state.defaultTuplet;
+      noteEditorBar.querySelectorAll('button[data-base]').forEach(b => {
+        b.classList.toggle('is-on', Number(b.dataset.base) === activeBase);
+      });
+      noteEditorBar.querySelectorAll('button[data-act="dot-1"]').forEach(b => b.classList.toggle('is-on', activeDots === 1));
+      noteEditorBar.querySelectorAll('button[data-act="dot-2"]').forEach(b => b.classList.toggle('is-on', activeDots === 2));
+      noteEditorBar.querySelectorAll('button[data-act="triplet"]').forEach(b => b.classList.toggle('is-on', activeTuplet === 3));
+      noteEditorBar.querySelectorAll('button[data-act="toggle-tie"]').forEach(b => b.classList.toggle('is-on', !!(ev && ev.tie)));
+      noteEditorBar.querySelectorAll('button[data-act="toggle-slur"]').forEach(b => b.classList.toggle('is-on', !!(ev && ev.slur)));
+      noteEditorBar.querySelectorAll('button[data-act="toggle-rest"]').forEach(b => b.classList.toggle('is-on', !!(ev && ev.midi === null)));
+      noteEditorBar.querySelectorAll('button[data-dyn]').forEach(b => b.classList.toggle('is-on', !!(ev && ev.dyn === b.dataset.dyn)));
+      noteEditorBar.querySelectorAll('button[data-hairpin]').forEach(b => b.classList.toggle('is-on', !!(ev && ev.hairpin === b.dataset.hairpin)));
+      noteEditorBar.querySelectorAll('button[data-artic]').forEach(b => b.classList.toggle('is-on', !!(ev && ev.artic === b.dataset.artic)));
+      noteEditorBar.querySelectorAll('button[data-bow]').forEach(b => b.classList.toggle('is-on', !!(ev && ev.bow === b.dataset.bow)));
+      if (fingerSelect) fingerSelect.value = ev ? (ev.finger || '') : '';
+      updateUndoBtns();
     }
 
     function renderScore() {
       const keyObj = KEY_MAP[state.keyId] || KEY_MAP.C;
+      state.events = state.events.map(normalizeEvent);
       const measures = buildMeasures(state.events, state.timeSig, state.transpose);
       const barsPerLine = (window.innerWidth && window.innerWidth < 680) ? 2 : 4;
       if (sheetWrap) {
         if (!measures.length) {
-          sheetWrap.innerHTML = '<div class="score-empty"><p>还没有音符。点击「录制旋律」、上传音频，或点击「加载示例」开始。</p></div>';
+          sheetWrap.innerHTML = '<div class="score-empty"><p>还没有音符。点击下方「＋ 插入音符」、打开钢琴键盘，或录制/上传音频开始。</p></div>';
         } else {
           sheetWrap.innerHTML = renderScoreSVG(measures, {
             keyId: state.keyId,
@@ -1686,10 +2413,10 @@
       }
       if (sheetMeta) {
         const shiftText = state.transpose === 0 ? '' : ` · 移调 ${state.transpose > 0 ? '+' : ''}${state.transpose} 半音`;
-        sheetMeta.textContent = `${keyObj.label} · ${state.timeSig} · ♩= ${state.bpm}${shiftText} · 共 ${measures.length} 小节`;
+        sheetMeta.textContent = `${keyObj.label} · ${state.timeSig} · ♩= ${state.bpm}${shiftText} · 共 ${measures.length} 小节 / ${state.events.length} 音符`;
       }
       if (notationArea) {
-        const shiftedEvents = state.events.map(e => ({ midi: e.midi === null ? null : e.midi + state.transpose, beats: e.beats }));
+        const shiftedEvents = state.events.map(e => Object.assign({}, e, { midi: e.midi === null ? null : e.midi + state.transpose }));
         notationArea.value = serializeNotation(shiftedEvents, state.timeSig, keyObj.flats);
       }
       if (bpmInput) bpmInput.value = String(state.bpm);
@@ -1940,9 +2667,56 @@
       renderScore();
     }
 
-    /* ---- Upload / Decode ---- */
+    /* ---- Upload / Decode (Audio + MIDI + MusicXML!) ---- */
     async function handleFile(file) {
       if (!file) return;
+      const lower = (file.name || '').toLowerCase();
+      if (lower.endsWith('.mid') || lower.endsWith('.midi')) {
+        try {
+          const buf = await file.arrayBuffer();
+          const parsed = parseMidiBytes(new Uint8Array(buf));
+          if (!parsed || !parsed.events.length) throw new Error('empty');
+          pushUndo();
+          state.rawNotes = [];
+          state.events = parsed.events;
+          state.title = file.name.replace(/\.[^.]+$/, '');
+          state.bpm = parsed.bpm;
+          state.timeSig = parsed.timeSig;
+          state.baseKeyId = parsed.keyId;
+          state.keyId = parsed.keyId;
+          state.transpose = 0;
+          state.selectedIdx = 0;
+          if (trimPanel) trimPanel.hidden = true;
+          renderScore();
+          setStatus(`已导入 MIDI 乐谱「${file.name}」（共 ${parsed.events.length} 个音符/休止符）`);
+        } catch (_) {
+          setStatus('MIDI 解析失败，请确认文件为标准 .mid 格式。', true);
+        }
+        return;
+      }
+      if (lower.endsWith('.musicxml') || lower.endsWith('.xml')) {
+        try {
+          const txt = await file.text();
+          const parsed = parseMusicXml(txt);
+          if (!parsed || !parsed.events.length) throw new Error('empty');
+          pushUndo();
+          state.rawNotes = [];
+          state.events = parsed.events;
+          state.title = parsed.title || file.name.replace(/\.[^.]+$/, '');
+          state.bpm = parsed.bpm;
+          state.timeSig = parsed.timeSig;
+          state.baseKeyId = parsed.keyId;
+          state.keyId = parsed.keyId;
+          state.transpose = 0;
+          state.selectedIdx = 0;
+          if (trimPanel) trimPanel.hidden = true;
+          renderScore();
+          setStatus(`已导入 MusicXML 乐谱「${file.name}」（共 ${parsed.events.length} 个音符/休止符）`);
+        } catch (_) {
+          setStatus('MusicXML 解析失败，请确认文件为未压缩的 .musicxml / .xml 格式。', true);
+        }
+        return;
+      }
       setStatus(`正在解码「${file.name}」…`);
       try {
         const ctx = getAudioCtx();
@@ -1953,7 +2727,7 @@
         const norm = normalizeAudio(rawMono, 0.88, 12);
         loadAudioBuffer(norm.samples, audioBuf.sampleRate, file.name);
       } catch (err) {
-        setStatus('音频解码失败，请确认文件为常见音频格式（MP3 / WAV / M4A / OGG）。', true);
+        setStatus('文件解码失败，支持音频（MP3/WAV/M4A/OGG）或乐谱（MIDI / MusicXML）。', true);
       }
     }
 
@@ -2079,14 +2853,19 @@
       }
     }
 
-    /* ---- Score & Original Audio Playback ---- */
-    function playScore() {
+    /* ---- Score & Original Audio Playback (Expression-Aware!) ---- */
+    function playScore(fromSelected) {
       if (state.isPlayingScore) { stopAllPlayback(); return; }
       if (!state.events.length) return;
       stopAllPlayback();
       pauseSitePlayer();
       const ctx = getAudioCtx();
       if (!ctx) return;
+
+      const startIdx = (fromSelected && state.selectedIdx >= 0 && state.selectedIdx < state.events.length) ? state.selectedIdx : 0;
+      const resolvedAll = resolvePlaybackEvents(state.events, state.transpose);
+      const resolved = resolvedAll.filter(ev => ev.endSourceIdx >= startIdx);
+      if (!resolved.length) return;
 
       const speed = speedSelect ? Number(speedSelect.value) || 1 : 1;
       const beatSec = (60 / state.bpm) / speed;
@@ -2095,18 +2874,30 @@
       state.isPlayingScore = true;
       if (playBtn) playBtn.textContent = '❚❚ 暂停试听';
 
-      state.events.forEach((ev, idx) => {
-        const durSec = Math.max(0.08, ev.beats * beatSec);
+      resolved.forEach(ev => {
+        const durSec = Math.max(0.055, ev.beats * beatSec);
         if (ev.midi !== null) {
-          playViolinTone(ev.midi + state.transpose, startCtxTime + offsetSec, durSec * 0.94, ctx);
+          playViolinTone(ev.midi, startCtxTime + offsetSec, Math.max(0.04, durSec * ev.gate), ctx, ev.gain, ev.bright);
         }
         const delayMs = Math.max(0, Math.round((offsetSec + 0.06) * 1000));
         playbackTimers.push(setTimeout(() => {
-          state.activeIdx = idx;
-          highlightActiveNote(idx);
+          state.activeIdx = ev.sourceIdx;
+          highlightActiveNote(ev.sourceIdx);
         }, delayMs));
         offsetSec += durSec;
       });
+
+      // Optional metronome click track during score playback
+      if (playMetroCheck && playMetroCheck.checked) {
+        const ts = TIME_SIGS[state.timeSig] || TIME_SIGS['4/4'];
+        const totalBeats = Math.ceil(offsetSec / beatSec);
+        for (let b = 0; b < totalBeats; b++) {
+          const delayMs = Math.max(0, Math.round((b * beatSec + 0.06) * 1000));
+          playbackTimers.push(setTimeout(() => {
+            if (state.isPlayingScore) playClick(ctx, b % ts.beats === 0);
+          }, delayMs));
+        }
+      }
 
       playbackTimers.push(setTimeout(() => {
         stopAllPlayback();
@@ -2159,6 +2950,20 @@
       setStatus(`已导出 MIDI 文件：${safeName}.mid`);
     }
 
+    function exportXml() {
+      if (!state.events.length) return;
+      const xml = exportMusicXml(state.events, {
+        title: state.title,
+        bpm: state.bpm,
+        timeSig: state.timeSig,
+        keyId: state.keyId,
+        transposeSemitones: state.transpose
+      });
+      const safeName = (state.title || 'melody-score').replace(/[\\/:*?"<>|]+/g, '-');
+      downloadBlob(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml;charset=utf-8' }), safeName + '.musicxml');
+      setStatus(`已导出 MusicXML 乐谱：${safeName}.musicxml（可直接用 MuseScore 打开）`);
+    }
+
     function exportSvg() {
       if (!state.events.length) return;
       const measures = buildMeasures(state.events, state.timeSig, state.transpose);
@@ -2176,10 +2981,15 @@
         .bar-line { stroke: #333; stroke-width: 1.2; }
         .bar-line-final { stroke: #111; stroke-width: 3; }
         .bar-num { font: 10px monospace; fill: #666; }
-        .clef-path, .note-head, .note-dot, .rest-fill, .key-acc, .time-sig, .note-acc { fill: #111; }
+        .clef-path, .note-head, .note-dot, .rest-fill, .key-acc, .time-sig, .note-acc, .score-artic-fill, .score-finger, .score-tuplet-num { fill: #111; }
         .note-head-hollow { fill: #fff; stroke: #111; stroke-width: 1.7; }
-        .note-stem, .note-flag, .ledger-line, .rest-stroke, .note-tie { stroke: #111; stroke-width: 1.4; stroke-linecap: round; }
-        .score-beam { stroke: #111; stroke-width: 4; stroke-linecap: butt; }
+        .note-stem, .note-flag, .ledger-line, .rest-stroke, .note-tie, .score-artic-stroke, .score-hairpin, .score-slur, .score-bow, .score-tuplet-bracket { stroke: #111; stroke-width: 1.4; stroke-linecap: round; }
+        .score-bow-thick { stroke: #111; stroke-width: 3; }
+        .score-beam { stroke: #111; stroke-width: 3.6; stroke-linecap: butt; }
+        .score-beam-sub { stroke-width: 2.8; }
+        .score-dyn { font: italic bold 14px Georgia, serif; fill: #111; }
+        .score-finger { font: 10px monospace; }
+        .score-tuplet-num { font: italic bold 11px Georgia, serif; }
         .time-sig { font: bold 18px Georgia, serif; }
         .key-acc, .note-acc { font: 15px Georgia, serif; }
         .note-label { font: 10px monospace; fill: #555; }
@@ -2190,6 +3000,59 @@
       downloadBlob(new Blob([standalone], { type: 'image/svg+xml;charset=utf-8' }), safeName + '.svg');
       setStatus(`已导出 SVG 乐谱：${safeName}.svg`);
     }
+
+    /* ---- Local Drafts (localStorage) ---- */
+    function loadDrafts() {
+      try {
+        const d = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]');
+        return Array.isArray(d) ? d : [];
+      } catch (_) { return []; }
+    }
+    function saveDraftsList(list) {
+      try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(list.slice(0, 30))); } catch (_) {}
+    }
+    function refreshDraftSelect() {
+      if (!draftSelect) return;
+      const list = loadDrafts();
+      draftSelect.innerHTML = '<option value="">本地草稿箱 (' + list.length + ')</option>' +
+        list.map((d, i) => `<option value="${i}">${escXml(d.title || '未命名')} (${d.events.length}音 · ${d.savedAt || ''})</option>`).join('');
+    }
+    refreshDraftSelect();
+
+    /* ---- Audition Helper ---- */
+    function auditionMidi(midi, gainScale) {
+      if (midi === null || midi === undefined) return;
+      const ctx = getAudioCtx();
+      if (ctx) playViolinTone(midi, ctx.currentTime + 0.01, 0.30, ctx, gainScale || 0.14);
+    }
+
+    /* ---- Mini Piano Keyboard ---- */
+    function renderPiano() {
+      if (!pianoKeysEl) return;
+      const baseMidi = (state.pianoBaseOct + 1) * 12; // C of baseOct
+      if (pianoOctLabel) pianoOctLabel.textContent = `C${state.pianoBaseOct} – C${state.pianoBaseOct + 2}`;
+      const whiteOffsets = [0, 2, 4, 5, 7, 9, 11];
+      const blackAfter = { 0: 1, 2: 3, 5: 6, 7: 8, 9: 10 };
+      const keyNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const html = [];
+      for (let oct = 0; oct < 2; oct++) {
+        whiteOffsets.forEach(off => {
+          const m = baseMidi + oct * 12 + off;
+          const lbl = off === 0 ? `C${state.pianoBaseOct + oct}` : keyNames[off];
+          html.push(`<div class="score-pkey-group"><button type="button" class="score-pkey is-white" data-midi="${m}" aria-label="${keyNames[off]}${state.pianoBaseOct + oct}"><span>${lbl}</span></button>`);
+          if (blackAfter[off] !== undefined) {
+            const bm = baseMidi + oct * 12 + blackAfter[off];
+            html.push(`<button type="button" class="score-pkey is-black" data-midi="${bm}" aria-label="${keyNames[blackAfter[off]]}${state.pianoBaseOct + oct}"></button>`);
+          }
+          html.push('</div>');
+        });
+      }
+      // Top C
+      const topC = baseMidi + 24;
+      html.push(`<div class="score-pkey-group"><button type="button" class="score-pkey is-white" data-midi="${topC}" aria-label="C${state.pianoBaseOct + 2}"><span>C${state.pianoBaseOct + 2}</span></button></div>`);
+      pianoKeysEl.innerHTML = html.join('');
+    }
+    renderPiano();
 
     /* ---- Event Wiring ---- */
     if (recordBtn) recordBtn.addEventListener('click', startRecording);
@@ -2316,61 +3179,403 @@
       });
     }
 
-    // Click note on SVG staff to select & audition
+    // Click & Vertical Drag-to-Pitch on SVG staff
+    let dragState = null;
     if (sheetWrap) {
+      sheetWrap.addEventListener('pointerdown', e => {
+        const g = e.target && e.target.closest ? e.target.closest('.score-note') : null;
+        if (!g) return;
+        const idx = Number(g.dataset.sourceIdx);
+        if (isNaN(idx) || idx < 0 || idx >= state.events.length) return;
+        const ev = state.events[idx];
+        if (!ev || ev.midi === null) return;
+        dragState = { idx, startY: e.clientY, startMidi: ev.midi, moved: false, snapBefore: snapshotEvents() };
+        try { sheetWrap.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      sheetWrap.addEventListener('pointermove', e => {
+        if (!dragState) return;
+        const dy = dragState.startY - e.clientY; // drag UP = higher pitch
+        const steps = Math.round(dy / 6);
+        if (Math.abs(dy) >= 5) dragState.moved = true;
+        if (!dragState.moved) return;
+        const nextMidi = Math.max(24, Math.min(108, dragState.startMidi + steps));
+        const ev = state.events[dragState.idx];
+        if (ev && ev.midi !== nextMidi) {
+          ev.midi = nextMidi;
+          state.selectedIdx = dragState.idx;
+          renderScore();
+          auditionMidi(ev.midi + state.transpose, 0.13);
+        }
+      });
+      const finishDrag = () => {
+        if (!dragState) return;
+        if (dragState.moved && state.events[dragState.idx] && state.events[dragState.idx].midi !== dragState.startMidi) {
+          undoStack.push(dragState.snapBefore);
+          if (undoStack.length > 60) undoStack.shift();
+          redoStack.length = 0;
+          updateUndoBtns();
+        }
+        dragState = null;
+      };
+      sheetWrap.addEventListener('pointerup', finishDrag);
+      sheetWrap.addEventListener('pointercancel', finishDrag);
+
       sheetWrap.addEventListener('click', e => {
-        const g = e.target.closest('.score-ev');
+        const g = e.target && e.target.closest ? e.target.closest('.score-ev') : null;
         if (!g) { state.selectedIdx = -1; renderScore(); return; }
         const idx = Number(g.dataset.sourceIdx);
         if (isNaN(idx) || idx < 0 || idx >= state.events.length) return;
         state.selectedIdx = idx;
         renderScore();
         const ev = state.events[idx];
-        if (ev && ev.midi !== null) {
-          const ctx = getAudioCtx();
-          if (ctx) playViolinTone(ev.midi + state.transpose, ctx.currentTime + 0.01, 0.35, ctx, 0.14);
-        }
+        if (ev && ev.midi !== null) auditionMidi(ev.midi + state.transpose, 0.14);
       });
     }
 
-    // Inline note editor actions
+    // Helper to apply note edit action with Undo support
+    function applyNoteAction(act, payload) {
+      if (act === 'undo') { undo(); return; }
+      if (act === 'redo') { redo(); return; }
+      if (act === 'toggle-piano') {
+        if (pianoWrap) pianoWrap.hidden = !pianoWrap.hidden;
+        return;
+      }
+
+      const idx = state.selectedIdx;
+      const ev = state.events[idx];
+
+      // Duration buttons work both on selected note AND as default entry duration
+      if (act === 'set-base') {
+        const b = Number(payload);
+        if (!DURATION_BASES.includes(b)) return;
+        state.defaultBase = b;
+        if (ev) {
+          pushUndo();
+          ev.base = b;
+          if (b === 1) ev.tuplet = 0;
+          if (b === 64 && ev.dots === 2) ev.dots = 1;
+          ev.beats = rhythmToBeats(ev.base, ev.dots, ev.tuplet);
+        }
+        renderScore();
+        return;
+      }
+      if (act === 'dot-1' || act === 'dot-2') {
+        const targetDot = act === 'dot-2' ? 2 : 1;
+        if (!ev) {
+          state.defaultDots = state.defaultDots === targetDot ? 0 : targetDot;
+          updateNoteEditorBar();
+          return;
+        }
+        pushUndo();
+        ev.dots = ev.dots === targetDot ? 0 : (ev.base === 64 && targetDot === 2 ? 1 : targetDot);
+        ev.beats = rhythmToBeats(ev.base, ev.dots, ev.tuplet);
+        renderScore();
+        return;
+      }
+      if (act === 'triplet') {
+        if (!ev) {
+          state.defaultTuplet = state.defaultTuplet === 3 ? 0 : 3;
+          updateNoteEditorBar();
+          return;
+        }
+        if (ev.base === 1) { setStatus('全音符不支持三连音，请先切换为二分或更短时值。', true); return; }
+        pushUndo();
+        ev.tuplet = ev.tuplet === 3 ? 0 : 3;
+        ev.beats = rhythmToBeats(ev.base, ev.dots, ev.tuplet);
+        renderScore();
+        return;
+      }
+      if (act === 'insert-after' || act === 'insert-before') {
+        pushUndo();
+        const refMidi = (ev && ev.midi !== null) ? ev.midi : (69 - state.transpose);
+        const fresh = normalizeEvent({
+          midi: refMidi,
+          base: ev ? ev.base : state.defaultBase,
+          dots: ev ? ev.dots : state.defaultDots,
+          tuplet: ev ? ev.tuplet : state.defaultTuplet
+        });
+        const insertAt = !ev ? state.events.length : (act === 'insert-before' ? idx : idx + 1);
+        state.events.splice(insertAt, 0, fresh);
+        state.selectedIdx = insertAt;
+        renderScore();
+        auditionMidi(fresh.midi + state.transpose, 0.14);
+        return;
+      }
+
+      if (!ev) {
+        setStatus('请先点击五线谱中的任意音符或休止符。', true);
+        return;
+      }
+
+      pushUndo();
+      if (act === 'pitch-up' && ev.midi !== null) { ev.midi = Math.min(108, ev.midi + 1); auditionMidi(ev.midi + state.transpose); }
+      else if (act === 'pitch-down' && ev.midi !== null) { ev.midi = Math.max(24, ev.midi - 1); auditionMidi(ev.midi + state.transpose); }
+      else if (act === 'oct-up' && ev.midi !== null) { ev.midi = Math.min(108, ev.midi + 12); auditionMidi(ev.midi + state.transpose); }
+      else if (act === 'oct-down' && ev.midi !== null) { ev.midi = Math.max(24, ev.midi - 12); auditionMidi(ev.midi + state.transpose); }
+      else if (act === 'dur-longer') {
+        const bi = DURATION_BASES.indexOf(ev.base);
+        if (bi > 0) ev.base = DURATION_BASES[bi - 1];
+        if (ev.base === 1) ev.tuplet = 0;
+        ev.beats = rhythmToBeats(ev.base, ev.dots, ev.tuplet);
+      } else if (act === 'dur-shorter') {
+        const bi = DURATION_BASES.indexOf(ev.base);
+        if (bi >= 0 && bi < DURATION_BASES.length - 1) ev.base = DURATION_BASES[bi + 1];
+        if (ev.base === 64 && ev.dots === 2) ev.dots = 1;
+        ev.beats = rhythmToBeats(ev.base, ev.dots, ev.tuplet);
+      } else if (act === 'toggle-rest') {
+        ev.midi = ev.midi === null ? (69 - state.transpose) : null;
+      } else if (act === 'toggle-tie') {
+        ev.tie = !ev.tie;
+      } else if (act === 'toggle-slur') {
+        ev.slur = !ev.slur;
+      } else if (act === 'set-dyn') {
+        ev.dyn = ev.dyn === payload ? '' : payload;
+        if (ev.dyn) ev.hairpin = '';
+      } else if (act === 'set-hairpin') {
+        ev.hairpin = ev.hairpin === payload ? '' : payload;
+        if (ev.hairpin) ev.dyn = '';
+      } else if (act === 'set-artic') {
+        ev.artic = ev.artic === payload ? '' : payload;
+      } else if (act === 'set-bow') {
+        ev.bow = ev.bow === payload ? '' : payload;
+      } else if (act === 'set-finger') {
+        ev.finger = payload || '';
+      } else if (act === 'split-half') {
+        const bi = DURATION_BASES.indexOf(ev.base);
+        if (bi >= 0 && bi < DURATION_BASES.length - 1) {
+          const halfBase = DURATION_BASES[bi + 1];
+          const firstHalf = normalizeEvent(Object.assign({}, ev, { base: halfBase, dots: ev.dots === 2 && halfBase === 64 ? 1 : ev.dots }));
+          const secondHalf = normalizeEvent(Object.assign({}, ev, { base: halfBase, dots: firstHalf.dots, dyn: '', bow: '', finger: '' }));
+          state.events.splice(idx, 1, firstHalf, secondHalf);
+        }
+      } else if (act === 'merge-next') {
+        const nextEv = state.events[idx + 1];
+        if (nextEv) {
+          const combinedBeats = ev.beats + nextEv.beats;
+          const inf = inferRhythmFromBeats(combinedBeats);
+          ev.base = inf.base; ev.dots = inf.dots; ev.tuplet = inf.tuplet; ev.beats = inf.beats;
+          state.events.splice(idx + 1, 1);
+        }
+      } else if (act === 'delete') {
+        state.events.splice(idx, 1);
+        state.selectedIdx = Math.min(idx, state.events.length - 1);
+      }
+      renderScore();
+    }
+
+    // Inline note editor toolbar click wiring
     if (noteEditorBar) {
       noteEditorBar.addEventListener('click', e => {
-        const btn = e.target.closest('button[data-act]');
+        const btn = e.target.closest('button');
         if (!btn) return;
-        const idx = state.selectedIdx;
-        const ev = state.events[idx];
-        if (!ev) return;
-        const act = btn.dataset.act;
-        if (act === 'pitch-up' && ev.midi !== null) ev.midi = Math.min(108, ev.midi + 1);
-        else if (act === 'pitch-down' && ev.midi !== null) ev.midi = Math.max(24, ev.midi - 1);
-        else if (act === 'oct-up' && ev.midi !== null) ev.midi = Math.min(108, ev.midi + 12);
-        else if (act === 'oct-down' && ev.midi !== null) ev.midi = Math.max(24, ev.midi - 12);
-        else if (act === 'dur-longer') {
-          const curIdx = VALID_DURS.indexOf(ev.beats);
-          if (curIdx > 0) ev.beats = VALID_DURS[curIdx - 1];
-          else ev.beats = Math.min(4, ev.beats * 2);
-        } else if (act === 'dur-shorter') {
-          const curIdx = VALID_DURS.indexOf(ev.beats);
-          if (curIdx >= 0 && curIdx < VALID_DURS.length - 1) ev.beats = VALID_DURS[curIdx + 1];
-          else ev.beats = Math.max(0.25, ev.beats / 2);
-        } else if (act === 'toggle-rest') {
-          ev.midi = ev.midi === null ? (69 - state.transpose) : null;
-        } else if (act === 'delete') {
-          state.events.splice(idx, 1);
-          state.selectedIdx = -1;
+        if (btn.dataset.base) { applyNoteAction('set-base', btn.dataset.base); return; }
+        if (btn.dataset.dyn) { applyNoteAction('set-dyn', btn.dataset.dyn); return; }
+        if (btn.dataset.hairpin) { applyNoteAction('set-hairpin', btn.dataset.hairpin); return; }
+        if (btn.dataset.artic) { applyNoteAction('set-artic', btn.dataset.artic); return; }
+        if (btn.dataset.bow) { applyNoteAction('set-bow', btn.dataset.bow); return; }
+        if (btn.dataset.act) { applyNoteAction(btn.dataset.act); }
+      });
+    }
+    if (fingerSelect) {
+      fingerSelect.addEventListener('change', () => applyNoteAction('set-finger', fingerSelect.value));
+    }
+
+    // Mini piano interactions
+    if (pianoOctDownBtn) pianoOctDownBtn.addEventListener('click', () => {
+      state.pianoBaseOct = Math.max(2, state.pianoBaseOct - 1);
+      renderPiano();
+    });
+    if (pianoOctUpBtn) pianoOctUpBtn.addEventListener('click', () => {
+      state.pianoBaseOct = Math.min(5, state.pianoBaseOct + 1);
+      renderPiano();
+    });
+    if (pianoKeysEl) {
+      pianoKeysEl.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-midi]');
+        if (!btn) return;
+        const m = Number(btn.dataset.midi);
+        auditionMidi(m, 0.16);
+        const appendMode = pianoAppendCheck && pianoAppendCheck.checked;
+        pushUndo();
+        if (appendMode || state.selectedIdx < 0 || !state.events[state.selectedIdx]) {
+          const fresh = normalizeEvent({
+            midi: m - state.transpose,
+            base: state.defaultBase,
+            dots: state.defaultDots,
+            tuplet: state.defaultTuplet
+          });
+          const insertAt = state.selectedIdx >= 0 ? state.selectedIdx + 1 : state.events.length;
+          state.events.splice(insertAt, 0, fresh);
+          state.selectedIdx = insertAt;
+        } else {
+          state.events[state.selectedIdx].midi = m - state.transpose;
         }
         renderScore();
       });
     }
 
+    // New Blank Score, File Import, Draft Save/Load/Delete
+    if (newBlankBtn) newBlankBtn.addEventListener('click', () => {
+      stopAllPlayback();
+      pushUndo();
+      state.rawNotes = [];
+      state.title = '未命名乐谱';
+      state.bpm = 100;
+      state.timeSig = '4/4';
+      state.baseKeyId = 'C';
+      state.keyId = 'C';
+      state.transpose = 0;
+      state.events = [
+        normalizeEvent({ midi: 60, base: 4 }),
+        normalizeEvent({ midi: 62, base: 4 }),
+        normalizeEvent({ midi: 64, base: 4 }),
+        normalizeEvent({ midi: 67, base: 4 })
+      ];
+      state.selectedIdx = 0;
+      if (trimPanel) trimPanel.hidden = true;
+      renderScore();
+      setStatus('已新建空白草稿（C 大调 4/4），可拖拽改音、用键盘或钢琴键继续写谱。');
+    });
+    if (importScoreInput) importScoreInput.addEventListener('change', e => {
+      if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+      e.target.value = '';
+    });
+    if (saveDraftBtn) saveDraftBtn.addEventListener('click', () => {
+      const list = loadDrafts();
+      const now = new Date();
+      const savedAt = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const entry = {
+        title: state.title || '未命名乐谱',
+        bpm: state.bpm,
+        timeSig: state.timeSig,
+        keyId: state.keyId,
+        baseKeyId: state.baseKeyId,
+        transpose: state.transpose,
+        events: state.events.map(normalizeEvent),
+        savedAt
+      };
+      const existIdx = list.findIndex(d => d.title === entry.title);
+      if (existIdx >= 0) list[existIdx] = entry;
+      else list.unshift(entry);
+      saveDraftsList(list);
+      refreshDraftSelect();
+      setStatus(`已保存草稿「${entry.title}」到本地浏览器。`);
+    });
+    if (draftSelect) draftSelect.addEventListener('change', () => {
+      const i = draftSelect.value;
+      if (i === '') return;
+      const list = loadDrafts();
+      const d = list[Number(i)];
+      if (!d) return;
+      stopAllPlayback();
+      pushUndo();
+      state.rawNotes = [];
+      state.title = d.title || '未命名乐谱';
+      state.bpm = d.bpm || 100;
+      state.timeSig = d.timeSig || '4/4';
+      state.keyId = d.keyId || 'C';
+      state.baseKeyId = d.baseKeyId || state.keyId;
+      state.transpose = Number(d.transpose) || 0;
+      state.events = (d.events || []).map(normalizeEvent);
+      state.selectedIdx = state.events.length ? 0 : -1;
+      if (trimPanel) trimPanel.hidden = true;
+      renderScore();
+      setStatus(`已载入草稿「${state.title}」。`);
+    });
+    if (deleteDraftBtn && draftSelect) deleteDraftBtn.addEventListener('click', () => {
+      const i = draftSelect.value;
+      if (i === '') { setStatus('请先在下拉框中选择要删除的草稿。', true); return; }
+      const list = loadDrafts();
+      const removed = list.splice(Number(i), 1)[0];
+      saveDraftsList(list);
+      refreshDraftSelect();
+      if (removed) setStatus(`已删除本地草稿「${removed.title}」。`);
+    });
+
+    // Keyboard shortcuts (active when #view-score is visible & not typing in an input)
+    document.addEventListener('keydown', e => {
+      if (!e || typeof e.key !== 'string' || root.hidden) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      const key = e.key;
+      if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (key === ' ') {
+        e.preventDefault();
+        playScore(false);
+      } else if (key === 'ArrowLeft' && state.events.length) {
+        e.preventDefault();
+        state.selectedIdx = state.selectedIdx <= 0 ? 0 : state.selectedIdx - 1;
+        renderScore();
+        const ev = state.events[state.selectedIdx];
+        if (ev && ev.midi !== null) auditionMidi(ev.midi + state.transpose, 0.13);
+      } else if (key === 'ArrowRight' && state.events.length) {
+        e.preventDefault();
+        state.selectedIdx = state.selectedIdx < 0 ? 0 : Math.min(state.events.length - 1, state.selectedIdx + 1);
+        renderScore();
+        const ev = state.events[state.selectedIdx];
+        if (ev && ev.midi !== null) auditionMidi(ev.midi + state.transpose, 0.13);
+      } else if (key === 'ArrowUp' && state.selectedIdx >= 0) {
+        e.preventDefault();
+        applyNoteAction(e.shiftKey ? 'oct-up' : 'pitch-up');
+      } else if (key === 'ArrowDown' && state.selectedIdx >= 0) {
+        e.preventDefault();
+        applyNoteAction(e.shiftKey ? 'oct-down' : 'pitch-down');
+      } else if (key === 'Delete' || key === 'Backspace') {
+        if (state.selectedIdx >= 0) { e.preventDefault(); applyNoteAction('delete'); }
+      } else if (key.toLowerCase() === 'r' && state.selectedIdx >= 0) {
+        e.preventDefault(); applyNoteAction('toggle-rest');
+      } else if (key === '.') {
+        e.preventDefault();
+        const curDots = state.selectedIdx >= 0 && state.events[state.selectedIdx] ? state.events[state.selectedIdx].dots : state.defaultDots;
+        if (curDots === 0) applyNoteAction('dot-1');
+        else if (curDots === 1) applyNoteAction('dot-2');
+        else applyNoteAction('dot-2'); // toggles back to 0
+      } else if (key.toLowerCase() === 't') {
+        e.preventDefault(); applyNoteAction('triplet');
+      } else if (key.toLowerCase() === 'l' && state.selectedIdx >= 0) {
+        e.preventDefault(); applyNoteAction('toggle-tie');
+      } else if (key.toLowerCase() === 'n') {
+        e.preventDefault(); applyNoteAction('insert-after');
+      } else if (/^[a-g]$/i.test(key) && state.selectedIdx >= 0) {
+        const ev = state.events[state.selectedIdx];
+        if (!ev) return;
+        const pcMap = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+        const targetPc = pcMap[key.toLowerCase()];
+        const ref = ev.midi !== null ? ev.midi + state.transpose : 69;
+        // Pick nearest octave to current pitch
+        let bestMidi = ref;
+        let bestDist = 999;
+        for (let oct = 2; oct <= 7; oct++) {
+          const cand = (oct + 1) * 12 + targetPc;
+          const dist = Math.abs(cand - ref);
+          if (dist < bestDist) { bestDist = dist; bestMidi = cand; }
+        }
+        e.preventDefault();
+        pushUndo();
+        ev.midi = Math.max(24, Math.min(108, bestMidi - state.transpose));
+        renderScore();
+        auditionMidi(ev.midi + state.transpose, 0.14);
+      }
+    });
+
     if (notationApplyBtn && notationArea) {
       notationApplyBtn.addEventListener('click', () => {
         const parsed = parseNotationText(notationArea.value);
         if (!parsed.length) {
-          setStatus('谱面文本格式有误，示例：D4/4 F#4/4 A4/2 | R/4 G4/8 A4/8', true);
+          setStatus('谱面文本格式有误，示例：D4/4 F#4/8. A4/16 | G4/8t A4/8t B4/8t C5/4@f!acc', true);
           return;
         }
+        pushUndo();
         state.rawNotes = [];
         state.events = parsed;
         state.transpose = 0;
@@ -2381,13 +3586,15 @@
       });
     }
 
-    if (playBtn) playBtn.addEventListener('click', playScore);
+    if (playBtn) playBtn.addEventListener('click', () => playScore(false));
+    if (playFromSelBtn) playFromSelBtn.addEventListener('click', () => playScore(true));
     if (stopBtn) stopBtn.addEventListener('click', stopAllPlayback);
     if (exportMidiBtn) exportMidiBtn.addEventListener('click', exportMidi);
+    if (exportXmlBtn) exportXmlBtn.addEventListener('click', exportXml);
     if (exportSvgBtn) exportSvgBtn.addEventListener('click', exportSvg);
     if (printBtn) printBtn.addEventListener('click', () => window.print());
 
-    // Pause audio / stop recording when navigating away from #/score
+    // Pause audio / stop recording when navigating away from #/score or closing the page
     document.addEventListener('viewchange', e => {
       if (e && e.detail && e.detail.name === 'view-score') {
         renderScore();
@@ -2397,16 +3604,36 @@
         stopRecording();
       }
     });
+    const cleanupOnUnload = () => {
+      try {
+        dragState = null;
+        stopAllPlayback();
+        stopRecording();
+        if (audioCtx && audioCtx.state !== 'closed' && typeof audioCtx.close === 'function') {
+          audioCtx.close().catch(() => {});
+        }
+      } catch (_) {}
+    };
+    window.addEventListener('pagehide', cleanupOnUnload);
+    window.addEventListener('beforeunload', cleanupOnUnload);
 
     // Load demo melody initially so the staff is immediately rich & interactive
-    state.events = DEMO_MELODY.events.map(e => Object.assign({}, e));
+    state.events = DEMO_MELODY.events.map(normalizeEvent);
     renderScore();
 
     // Expose API for automated tests & future backend integration
     window.__score = {
       TREBLE_MIN_MIDI,
+      TICKS_PER_BEAT,
+      DURATION_BASES,
+      DYNAMICS,
+      ARTICULATIONS,
       KEYS,
       SOURCE_PROFILES,
+      normalizeEvent,
+      rhythmToTicks,
+      rhythmToBeats,
+      resolvePlaybackEvents,
       detectPitchYIN,
       detectPitchCandidatesYIN,
       analyzeAudioSamples,
@@ -2417,14 +3644,19 @@
       buildMeasures,
       renderScoreSVG,
       exportMidiBytes,
+      exportMusicXml,
+      parseMusicXml,
+      parseMidiBytes,
       parseNotationText,
       serializeNotation,
       midiToSpell,
       detectKey,
+      undo,
+      redo,
       getState: () => Object.assign({}, state, { events: state.events.map(e => Object.assign({}, e)) }),
       loadEvents: (events, meta) => {
         state.rawNotes = [];
-        state.events = events.map(e => Object.assign({}, e));
+        state.events = events.map(normalizeEvent);
         if (meta) {
           if (meta.bpm) state.bpm = meta.bpm;
           if (meta.timeSig) state.timeSig = meta.timeSig;
